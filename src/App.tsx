@@ -4,9 +4,10 @@ import { MotionConfig } from 'motion/react';
 import { useAuthStore } from './store/useAuthStore';
 import { useDataStore } from './store/useDataStore';
 import { useTrackingStore } from './store/useTrackingStore';
+import { isSupabaseConfigured } from './lib/supabase';
 import { AppShell } from './components/layout/AppShell';
 import { ErrorBoundary } from './components/layout/ErrorBoundary';
-import { LenisManager } from './components/layout/LenisProvider';
+import { AuthLenis, LenisManager } from './components/layout/LenisProvider';
 import { PageSkeleton } from './components/ui/Skeleton';
 import { AuthPage } from './pages/AuthPage';
 import { HomePage } from './pages/HomePage';
@@ -20,6 +21,7 @@ const YouPage = lazy(() => import('./pages/YouPage').then((m) => ({ default: m.Y
 export default function App() {
   const { user, initialized, initAuth } = useAuthStore();
   const loadUserData = useDataStore((s) => s.loadUserData);
+  const syncNow = useDataStore((s) => s.syncNow);
   const trackingStatus = useTrackingStore((s) => s.status);
 
   useEffect(() => {
@@ -27,10 +29,19 @@ export default function App() {
   }, [initAuth]);
 
   useEffect(() => {
-    if (user?.id) {
-      loadUserData(user.id);
-    }
-  }, [user?.id, loadUserData]);
+    if (!user?.id) return;
+    let cancelled = false;
+    (async () => {
+      await loadUserData(user.id);
+      // Akun cloud: tarik data terbaru sekali setelah login/muat ulang
+      if (!cancelled && !user.isLocalDemo && isSupabaseConfigured) {
+        await syncNow(user.id);
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [user?.id, user?.isLocalDemo, loadUserData, syncNow]);
 
   // Cegah kehilangan sesi GPS aktif jika pengguna tidak sengaja menutup/refresh tab
   useEffect(() => {
@@ -57,6 +68,7 @@ export default function App() {
     return (
       <ErrorBoundary>
         <MotionConfig reducedMotion="user">
+          <AuthLenis />
           <AuthPage />
         </MotionConfig>
       </ErrorBoundary>

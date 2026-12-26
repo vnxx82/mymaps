@@ -429,7 +429,7 @@ export function MapPage() {
                 placeholder="Cari jalan, taman, atau kota..."
                 className="flex-1 bg-transparent text-sm focus:outline-none text-ink"
               />
-              {searching && <Loader2 className="w-4 h-4 animate-spin text-muted" />}
+              {searching && <Loader2 className="w-4 h-4 animate-spin text-muted motion-reduce:animate-none" aria-hidden="true" />}
             </div>
             {searchResults.length > 0 && (
               <div data-lenis-prevent className="divide-y divide-slate-200/70 dark:divide-slate-800 max-h-48 overflow-y-auto">
@@ -454,7 +454,10 @@ export function MapPage() {
 
       {/* Toast */}
       {toast && (
-        <div className="absolute top-16 left-1/2 -translate-x-1/2 z-30 max-w-[90vw] text-center px-4 py-2 rounded-full bg-slate-900/92 text-white text-xs font-semibold shadow-lg">
+        <div
+          role="status"
+          className="absolute top-16 left-1/2 -translate-x-1/2 z-30 max-w-[90vw] text-center px-4 py-2 rounded-full bg-slate-900/92 text-white text-xs font-semibold shadow-lg pointer-events-none"
+        >
           {toast}
         </div>
       )}
@@ -597,7 +600,7 @@ export function MapPage() {
             </div>
 
             <div className="flex items-center gap-2 text-muted">
-              {mapStore.computing && <Loader2 className="w-4 h-4 animate-spin text-accent" />}
+              {mapStore.computing && <Loader2 className="w-4 h-4 animate-spin text-accent motion-reduce:animate-none" aria-hidden="true" />}
               {panelOpen ? <ChevronDown className="w-5 h-5" /> : <ChevronUp className="w-5 h-5" />}
             </div>
           </button>
@@ -1017,6 +1020,7 @@ export function MapPage() {
                       }}
                       className="p-2 rounded-lg text-muted hover:bg-card hover:text-ink cursor-pointer"
                       title="Edit di Peta"
+                      aria-label={`Edit rute ${r.title} di peta`}
                     >
                       <MapFoldIcon className="w-4 h-4" />
                     </button>
@@ -1031,8 +1035,9 @@ export function MapPage() {
                       }
                       className="p-2 rounded-lg text-muted hover:bg-card hover:text-ink cursor-pointer"
                       title="Ekspor GPX"
+                      aria-label={`Ekspor rute ${r.title} ke GPX`}
                     >
-                      <Download className="w-4 h-4" />
+                      <Download className="w-4 h-4" aria-hidden="true" />
                     </button>
                     <button
                       type="button"
@@ -1043,8 +1048,9 @@ export function MapPage() {
                       }}
                       className="p-2 rounded-lg text-rose-500 hover:bg-rose-50 dark:hover:bg-rose-950/40 cursor-pointer"
                       title="Hapus rute"
+                      aria-label={`Hapus rute ${r.title}`}
                     >
-                      <Trash2 className="w-4 h-4" />
+                      <Trash2 className="w-4 h-4" aria-hidden="true" />
                     </button>
                   </div>
                 </div>
@@ -1094,9 +1100,10 @@ export function MapPage() {
               <button
                 type="button"
                 onClick={() => setSaveModalOpen(false)}
+                aria-label="Tutup simpan rute"
                 className="p-2 -mr-2 rounded-lg text-muted hover:text-ink cursor-pointer"
               >
-                <X className="w-5 h-5" />
+                <X className="w-5 h-5" aria-hidden="true" />
               </button>
             </div>
             <div className="grid grid-cols-3 gap-2 text-center py-2.5 px-2 rounded-xl bg-subtle border border-hairline tabular-nums">
@@ -1117,8 +1124,11 @@ export function MapPage() {
             </div>
             <div className="space-y-3">
               <div>
-                <label className="text-xs font-semibold text-muted">Nama Rute</label>
+                <label htmlFor="save-route-name" className="text-xs font-semibold text-muted">
+                  Nama Rute
+                </label>
                 <input
+                  id="save-route-name"
                   autoFocus
                   value={mapStore.title}
                   onChange={(e) => mapStore.setMeta({ title: e.target.value })}
@@ -1126,11 +1136,12 @@ export function MapPage() {
                   className="mt-1 w-full px-3.5 py-2.5 rounded-xl bg-subtle border border-hairline text-sm"
                 />
               </div>
-              <div className="grid grid-cols-2 gap-2">
+              <div role="group" aria-label="Jenis aktivitas rute" className="grid grid-cols-2 gap-2">
                 {(['run', 'walk'] as const).map((t) => (
                   <button
                     key={t}
                     type="button"
+                    aria-pressed={mapStore.activityType === t}
                     onClick={() => mapStore.setMeta({ activityType: t })}
                     className={`py-2 rounded-full text-xs font-bold border cursor-pointer ${
                       mapStore.activityType === t

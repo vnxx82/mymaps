@@ -30,11 +30,9 @@ import {
   ElevationIcon,
   MapFoldIcon,
   PaceIcon,
-  RunnerIcon,
   StopwatchIcon,
   StreakIcon,
   TrophyIcon,
-  WalkerIcon,
 } from '../components/ui/SportIcons';
 import { useAuthStore } from '../store/useAuthStore';
 import { useDataStore } from '../store/useDataStore';
@@ -52,12 +50,14 @@ import { exportAllLocalData } from '../lib/db';
 import { isSupabaseConfigured } from '../lib/supabase';
 import {
   calculateStreakDays,
-  formatStartTime,
   getSessionsForYear,
   getYearlySummary,
   toLocalDateKey,
 } from '../lib/stats';
+import { ActivityCard } from '../components/progress/ActivityCard';
 import { SessionDetailModal } from '../components/progress/SessionDetailModal';
+import { RecapShareModal } from '../components/progress/RecapShareModal';
+import { Switch } from '../components/ui/Switch';
 import type {
   ActivityType,
   AlleyMode,
@@ -126,6 +126,7 @@ export function YouPage() {
   const [sportFilter, setSportFilter] = useState<'all' | 'run' | 'walk'>('all');
   const [filterType, setFilterType] = useState<'all' | 'run' | 'walk' | 'manual'>('all');
   const [selectedSession, setSelectedSession] = useState<WorkoutSession | null>(null);
+  const [recapSession, setRecapSession] = useState<WorkoutSession | null>(null);
   const [manualOpen, setManualOpen] = useState(searchParams.get('manual') === '1');
   const [toast, setToast] = useState<string | null>(null);
   const backupInputRef = useRef<HTMLInputElement | null>(null);
@@ -436,37 +437,34 @@ export function YouPage() {
 
   return (
     <div className="max-w-3xl mx-auto pb-8">
-      {/* Header Profil ala Strava */}
-      <section className="bg-card px-4 pt-5 pb-4 space-y-4">
-        <div className="flex items-center justify-between gap-3">
-          <div className="flex items-center gap-4 min-w-0">
-            <div className="w-16 h-16 rounded-full bg-hero-flat dark:bg-slate-200 text-white dark:text-slate-900 font-black text-2xl flex items-center justify-center shrink-0">
-              {(user?.displayName || 'M').slice(0, 1).toUpperCase()}
-            </div>
-            <div className="min-w-0">
-              <h1 className="text-xl font-extrabold tracking-tight text-ink truncate">
-                {user?.displayName || 'Pelari'}
-              </h1>
-              <p className="text-xs text-muted mt-0.5 tabular-nums">
-                {sessions.length} aktivitas • {routes.length} rute
-              </p>
-              <p className="text-[11px] text-muted truncate">
-                {user?.isLocalDemo ? 'Mode Lokal (Offline)' : user?.email}
-              </p>
-            </div>
-          </div>
+      {toast && (
+        <div
+          role="status"
+          className="fixed bottom-24 left-1/2 -translate-x-1/2 z-50 max-w-[90vw] px-4 py-2 rounded-full bg-accent text-white text-xs font-semibold shadow-lg pointer-events-none"
+        >
+          {toast}
+        </div>
+      )}
 
-          {toast && (
-            <span
-              role="status"
-              className="px-3 py-1 rounded-full bg-accent text-white text-xs font-semibold shrink-0"
-            >
-              {toast}
-            </span>
-          )}
+      {/* Header Profil ringkas */}
+      <section className="px-4 pt-5 pb-4 space-y-4">
+        <div className="flex items-center gap-3.5 min-w-0">
+          <div className="w-14 h-14 rounded-full bg-hero-flat dark:bg-slate-200 text-white dark:text-slate-900 font-black text-xl flex items-center justify-center shrink-0">
+            {(user?.displayName || 'M').slice(0, 1).toUpperCase()}
+          </div>
+          <div className="min-w-0">
+            <h1 className="text-xl font-extrabold tracking-tight text-ink truncate">
+              {user?.displayName || 'Pelari'}
+            </h1>
+            <p className="text-xs text-muted mt-0.5 tabular-nums">
+              {sessions.length} aktivitas • {routes.length} rute
+            </p>
+            <p className="text-[11px] text-muted truncate">
+              {user?.isLocalDemo ? 'Mode Lokal (Offline)' : user?.email}
+            </p>
+          </div>
         </div>
 
-        {/* 2 Tombol Pill sejajar ala Strava: Edit profil | Backup */}
         <div className="grid grid-cols-2 gap-2.5">
           <button
             type="button"
@@ -485,11 +483,11 @@ export function YouPage() {
         </div>
       </section>
 
-      {/* 3 Tab Ikon dengan Garis Bawah Aksen (ala Kemajuan | Aktivitas | Lainnya Strava) */}
+      {/* 3 Tab Ikon dengan Garis Bawah Aksen */}
       <div
-        role="tablist"
+        role="group"
         aria-label="Bagian profil"
-        className="sticky top-14 z-20 bg-card border-b border-hairline grid grid-cols-3"
+        className="sticky-below-header sticky z-20 bg-card border-b border-hairline grid grid-cols-3"
       >
         {(
           [
@@ -503,8 +501,7 @@ export function YouPage() {
             <button
               key={key}
               type="button"
-              role="tab"
-              aria-selected={active}
+              aria-pressed={active}
               onClick={() => setSubTab(key)}
               className={`relative flex flex-col items-center justify-center gap-1 py-2.5 text-[11px] font-bold transition cursor-pointer ${
                 active ? 'text-ink' : 'text-muted hover:text-ink'
@@ -512,7 +509,7 @@ export function YouPage() {
             >
               <Icon className="w-5 h-5" strokeWidth={1.85} aria-hidden="true" />
               <span>{label}</span>
-              {active && <span className="absolute bottom-0 inset-x-0 h-0.5 bg-accent" />}
+              {active && <span className="absolute bottom-0 inset-x-0 h-0.5 bg-accent" aria-hidden="true" />}
             </button>
           );
         })}
@@ -520,11 +517,14 @@ export function YouPage() {
 
       {/* ===== TAB 1: KEMAJUAN ===== */}
       {subTab === 'progress' && (
-        <div className="space-y-2.5 pt-2.5">
-          {/* Ringkasan Minggu Ini + Grafik Garis 12 Minggu (ala Strava) */}
-          <section className="bg-card border-y sm:border border-hairline sm:mx-4 sm:rounded-2xl p-4 space-y-4">
+        <div className="px-4 pt-4 space-y-3">
+          {/* Ringkasan Minggu Ini + Grafik Garis 12 Minggu */}
+          <section className="surface-card rounded-2xl p-4 space-y-4">
             <div className="flex items-center justify-between gap-2">
-              <div className="text-sm font-extrabold text-ink">{thisWeek.label}</div>
+              <div>
+                <div className="text-[11px] text-muted">Minggu ini</div>
+                <div className="text-sm font-extrabold text-ink">{thisWeek.label}</div>
+              </div>
               <select
                 aria-label="Filter jenis olahraga"
                 value={sportFilter}
@@ -569,10 +569,15 @@ export function YouPage() {
                   <ResponsiveContainer width="100%" height="100%">
                     <LineChart data={twelveWeekData} margin={{ top: 8, right: 8, bottom: 0, left: -12 }}>
                       <CartesianGrid strokeDasharray="3 3" vertical={false} opacity={0.2} />
-                      <XAxis dataKey="label" tick={{ fontSize: 10 }} axisLine={false} tickLine={false} />
+                      <XAxis
+                        dataKey="label"
+                        tick={{ fontSize: 10, fill: 'var(--text-muted)' }}
+                        axisLine={false}
+                        tickLine={false}
+                      />
                       <YAxis
                         orientation="right"
-                        tick={{ fontSize: 10 }}
+                        tick={{ fontSize: 10, fill: 'var(--text-muted)' }}
                         axisLine={false}
                         tickLine={false}
                         unit=" km"
@@ -580,12 +585,15 @@ export function YouPage() {
                       />
                       <Tooltip
                         formatter={(v) => [`${v} km`, 'Jarak']}
+                        cursor={{ stroke: 'var(--border-color)' }}
                         contentStyle={{
                           borderRadius: '10px',
                           border: '1px solid var(--border-color)',
                           backgroundColor: 'var(--bg-card)',
                           fontSize: '12px',
                         }}
+                        labelStyle={{ color: 'var(--text-muted)' }}
+                        itemStyle={{ color: 'var(--text-primary)' }}
                       />
                       <Line
                         type="linear"
@@ -603,7 +611,7 @@ export function YouPage() {
           </section>
 
           {/* Kartu Beruntun + Mini Matriks 28 Hari */}
-          <section className="bg-card border-y sm:border border-hairline sm:mx-4 sm:rounded-2xl p-4 space-y-3">
+          <section className="surface-card rounded-2xl p-4 space-y-3">
             <div className="flex items-center justify-between">
               <h2 className="text-sm font-extrabold text-ink">Beruntun</h2>
               <span className="text-xs text-muted">28 hari terakhir</span>
@@ -621,11 +629,16 @@ export function YouPage() {
                 </div>
               </div>
 
-              <div className="grid grid-cols-7 gap-1.5" aria-label="Kalender 28 hari terakhir">
+              <div
+                role="img"
+                aria-label={`Kalender 28 hari terakhir: ${dotMatrix.filter((d) => d.active).length} hari aktif`}
+                className="grid grid-cols-7 gap-1.5"
+              >
                 {dotMatrix.map((d) => (
                   <span
                     key={d.key}
                     title={d.key}
+                    aria-hidden="true"
                     className={`w-2.5 h-2.5 rounded-full ${
                       d.active
                         ? 'bg-accent'
@@ -639,51 +652,80 @@ export function YouPage() {
             </div>
           </section>
 
-          {/* Rekor Pribadi Tahun Ini (3 kolom ala "Usaha Terbaik" Strava) */}
-          <section className="bg-card border-y sm:border border-hairline sm:mx-4 sm:rounded-2xl p-4 space-y-3">
-            <div className="flex items-center justify-between">
+          {/* Ringkasan Tahunan: Rekor Pribadi + Akumulasi */}
+          <section className="surface-card rounded-2xl p-4 space-y-4">
+            <div className="flex items-center justify-between gap-2">
               <h2 className="text-sm font-extrabold text-ink flex items-center gap-1.5">
                 <TrophyIcon filled className="w-4 h-4 text-accent" />
-                Rekor Pribadi {currentYear}
+                Ringkasan {currentYear}
               </h2>
               <span className="text-[11px] text-muted">Tanpa sesi simulasi</span>
             </div>
-            <div className="grid grid-cols-3 gap-2.5 text-center">
-              <div className="rounded-xl bg-subtle border border-hairline p-3 space-y-1">
+
+            <div className="grid grid-cols-3 gap-3 text-center tabular-nums">
+              <div className="space-y-1">
                 <DistanceIcon className="w-4 h-4 mx-auto text-accent" />
                 <div className="text-[10px] font-semibold text-muted uppercase">Terjauh</div>
-                <div className="text-sm font-extrabold tabular-nums text-ink">
+                <div className="text-sm font-extrabold text-ink">
                   {formatDistance(yearly.longestDistanceM)}
                 </div>
               </div>
-              <div className="rounded-xl bg-subtle border border-hairline p-3 space-y-1">
+              <div className="space-y-1">
                 <PaceIcon className="w-4 h-4 mx-auto text-accent" />
                 <div className="text-[10px] font-semibold text-muted uppercase">Pace Lari</div>
-                <div className="text-sm font-extrabold tabular-nums text-ink">
+                <div className="text-sm font-extrabold text-ink">
                   {formatPace(yearly.fastestRunPaceSecPerKm)}
                 </div>
               </div>
-              <div className="rounded-xl bg-subtle border border-hairline p-3 space-y-1">
+              <div className="space-y-1">
                 <CaloriesIcon className="w-4 h-4 mx-auto text-accent" />
-                <div className="text-[10px] font-semibold text-muted uppercase">Kalori Thn</div>
-                <div className="text-sm font-extrabold tabular-nums text-ink">
+                <div className="text-[10px] font-semibold text-muted uppercase">Kalori</div>
+                <div className="text-sm font-extrabold text-ink">
                   {yearly.totalCalories}
                 </div>
+              </div>
+            </div>
+
+            <div className="pt-3 border-t border-hairline grid grid-cols-4 gap-2 text-center tabular-nums">
+              <div>
+                <div className="text-[10px] text-muted">Total Jarak</div>
+                <div className="text-sm font-extrabold text-ink">
+                  {formatDistance(yearly.totalDistanceM)}
+                </div>
+              </div>
+              <div>
+                <div className="text-[10px] text-muted">Sesi</div>
+                <div className="text-sm font-extrabold text-ink">{yearly.totalSessions}</div>
+              </div>
+              <div>
+                <div className="text-[10px] text-muted">Elevasi</div>
+                <div className="text-sm font-extrabold text-ink">
+                  {formatElevation(yearly.totalElevationM)}
+                </div>
+              </div>
+              <div>
+                <div className="text-[10px] text-muted">Hari Aktif</div>
+                <div className="text-sm font-extrabold text-ink">{yearly.activeDays}</div>
               </div>
             </div>
           </section>
 
           {/* Tren Pace */}
           {paceTrendData.length >= 2 && (
-            <section className="bg-card border-y sm:border border-hairline sm:mx-4 sm:rounded-2xl p-4 space-y-2">
+            <section className="surface-card rounded-2xl p-4 space-y-2">
               <h2 className="text-sm font-extrabold text-ink">Tren Pace {currentYear} (mm:ss /km)</h2>
               <div className="h-40">
                 <ResponsiveContainer width="100%" height="100%">
                   <LineChart data={paceTrendData}>
                     <CartesianGrid strokeDasharray="3 3" vertical={false} opacity={0.2} />
-                    <XAxis dataKey="date" tick={{ fontSize: 10 }} axisLine={false} tickLine={false} />
+                    <XAxis
+                      dataKey="date"
+                      tick={{ fontSize: 10, fill: 'var(--text-muted)' }}
+                      axisLine={false}
+                      tickLine={false}
+                    />
                     <YAxis
-                      tick={{ fontSize: 10 }}
+                      tick={{ fontSize: 10, fill: 'var(--text-muted)' }}
                       width={42}
                       axisLine={false}
                       tickLine={false}
@@ -692,12 +734,15 @@ export function YouPage() {
                     />
                     <Tooltip
                       formatter={(v) => [`${formatPaceTickFromMin(Number(v))} /km`, 'Pace']}
+                      cursor={{ stroke: 'var(--border-color)' }}
                       contentStyle={{
                         borderRadius: '10px',
                         border: '1px solid var(--border-color)',
                         backgroundColor: 'var(--bg-card)',
                         fontSize: '12px',
                       }}
+                      labelStyle={{ color: 'var(--text-muted)' }}
+                      itemStyle={{ color: 'var(--text-primary)' }}
                     />
                     <Line
                       type="monotone"
@@ -711,32 +756,6 @@ export function YouPage() {
               </div>
             </section>
           )}
-
-          {/* Ringkasan Tahunan Ringkas */}
-          <section className="bg-card border-y sm:border border-hairline sm:mx-4 sm:rounded-2xl p-4 space-y-2.5">
-            <div className="flex items-center justify-between gap-2">
-              <h2 className="text-sm font-extrabold text-ink">Akumulasi Tahun {currentYear}</h2>
-              <span className="text-[11px] font-semibold text-accent-safe">Reset 1 Januari</span>
-            </div>
-            <div className="grid grid-cols-4 gap-2 text-center tabular-nums">
-              <div>
-                <div className="text-[10px] text-muted">Jarak</div>
-                <div className="text-sm font-extrabold text-ink">{formatDistance(yearly.totalDistanceM)}</div>
-              </div>
-              <div>
-                <div className="text-[10px] text-muted">Sesi</div>
-                <div className="text-sm font-extrabold text-ink">{yearly.totalSessions}</div>
-              </div>
-              <div>
-                <div className="text-[10px] text-muted">Elevasi</div>
-                <div className="text-sm font-extrabold text-ink">{formatElevation(yearly.totalElevationM)}</div>
-              </div>
-              <div>
-                <div className="text-[10px] text-muted">Hari Aktif</div>
-                <div className="text-sm font-extrabold text-ink">{yearly.activeDays}</div>
-              </div>
-            </div>
-          </section>
         </div>
       )}
 
@@ -791,52 +810,15 @@ export function YouPage() {
               Belum ada aktivitas pada filter ini.
             </div>
           ) : (
-            <div className="space-y-2">
+            <div className="space-y-3">
               {filteredSessions.map((s) => (
-                <button
+                <ActivityCard
                   key={s.id}
-                  type="button"
-                  onClick={() => setSelectedSession(s)}
-                  className="hover-border-accent surface-card w-full text-left rounded-2xl px-4 py-3 flex items-center justify-between gap-3 cursor-pointer"
-                >
-                  <div className="flex items-center gap-3 min-w-0">
-                    <span className="w-10 h-10 rounded-full bg-accent-soft text-accent flex items-center justify-center shrink-0">
-                      {s.activityType === 'run' ? (
-                        <RunnerIcon filled className="w-5 h-5" />
-                      ) : (
-                        <WalkerIcon filled className="w-5 h-5" />
-                      )}
-                    </span>
-                    <div className="min-w-0">
-                      <div className="text-sm font-bold truncate flex items-center gap-1.5">
-                        <span className="truncate">{s.title}</span>
-                        {s.isSimulated && (
-                          <span className="shrink-0 px-1.5 py-0.5 rounded bg-subtle border border-hairline text-muted text-[10px] font-semibold">
-                            Simulasi
-                          </span>
-                        )}
-                      </div>
-                      <div className="text-[11px] text-muted">
-                        {new Date(s.startedAt).toLocaleDateString('id-ID', {
-                          day: 'numeric',
-                          month: 'short',
-                          year: 'numeric',
-                        })}{' '}
-                        • {formatStartTime(s.startedAt)} •{' '}
-                        {s.activityType === 'run' ? 'Lari' : 'Jalan'}
-                        {s.isManual ? ' • Manual' : ''}
-                      </div>
-                    </div>
-                  </div>
-                  <div className="text-right tabular-nums shrink-0">
-                    <div className="text-sm font-extrabold text-ink">
-                      {formatDistance(s.distanceM)}
-                    </div>
-                    <div className="text-[11px] text-muted">
-                      {formatDuration(s.movingDurationS)} • {formatPace(s.avgPaceSecPerKm)} /km
-                    </div>
-                  </div>
-                </button>
+                  session={s}
+                  linkedRoute={routes.find((r) => r.id === s.routeId)}
+                  onOpen={() => setSelectedSession(s)}
+                  onRecap={() => setRecapSession(s)}
+                />
               ))}
             </div>
           )}
@@ -845,9 +827,9 @@ export function YouPage() {
 
       {/* ===== TAB 3: LAINNYA (Menu vertikal rapi ala Strava) ===== */}
       {subTab === 'more' && (
-        <div className="space-y-3 pt-2.5">
-          {/* Menu List ala Strava ("Statistik / Rute / Program") */}
-          <div className="bg-card border-y sm:border border-hairline sm:mx-4 sm:rounded-2xl divide-y divide-slate-200/70 dark:divide-slate-800">
+        <div className="px-4 pt-4 space-y-3">
+          {/* Menu cepat */}
+          <div className="surface-card rounded-2xl divide-y divide-hairline">
             <MenuRow
               icon={<ClipboardList className="w-5 h-5" />}
               title="Statistik"
@@ -889,7 +871,7 @@ export function YouPage() {
             ref={profileFormRef}
             onSubmit={handleSaveProfile}
             noValidate
-            className="bg-card border-y sm:border border-hairline sm:mx-4 sm:rounded-2xl p-4 sm:p-5 space-y-4"
+            className="surface-card rounded-2xl p-4 space-y-4"
           >
             <div className="flex flex-wrap items-baseline justify-between gap-2">
               <h2 className="text-sm font-extrabold">Data Pribadi</h2>
@@ -1038,11 +1020,15 @@ export function YouPage() {
           </form>
 
           {/* Preferensi Routing & GPS */}
-          <section className="bg-card border-y sm:border border-hairline sm:mx-4 sm:rounded-2xl p-4 sm:p-5 space-y-4">
-            <h2 className="text-sm font-extrabold flex items-center gap-1.5">
-              <Settings className="w-4 h-4 text-accent" />
-              Preferensi Routing, GPS & Panduan
-            </h2>
+          <details className="group surface-card rounded-2xl">
+            <summary className="px-4 py-3.5 flex items-center justify-between gap-3 cursor-pointer list-none [&::-webkit-details-marker]:hidden">
+              <span className="text-sm font-extrabold flex items-center gap-1.5">
+                <Settings className="w-4 h-4 text-accent" />
+                Preferensi Routing, GPS & Panduan
+              </span>
+              <ChevronRight className="w-4 h-4 text-muted shrink-0 transition-transform group-open:rotate-90" aria-hidden="true" />
+            </summary>
+            <div className="px-4 pb-4 pt-1 space-y-4">
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
               <div>
                 <label htmlFor="profile-alley-mode" className="font-semibold text-muted">
@@ -1088,31 +1074,46 @@ export function YouPage() {
                 />
               </div>
             </div>
-            <div className="grid grid-cols-1 sm:grid-cols-3 gap-2 pt-1 text-xs">
-              <ToggleButton
-                active={Boolean(user?.voiceEnabled)}
-                onClick={() => updateProfile({ voiceEnabled: !user?.voiceEnabled })}
+            <div className="divide-y divide-hairline pt-1 text-xs">
+              <ToggleRow
                 label="Panduan Suara"
+                hint="Arahan suara saat mendekati checkpoint & belokan."
+                checked={Boolean(user?.voiceEnabled)}
+                onChange={(next) => updateProfile({ voiceEnabled: next })}
               />
-              <ToggleButton
-                active={Boolean(user?.vibrationEnabled)}
-                onClick={() => updateProfile({ vibrationEnabled: !user?.vibrationEnabled })}
+              <ToggleRow
                 label="Getaran Pos Cek"
+                hint="Getar singkat saat checkpoint terdeteksi."
+                checked={Boolean(user?.vibrationEnabled)}
+                onChange={(next) => updateProfile({ vibrationEnabled: next })}
               />
-              <ToggleButton
-                active={Boolean(user?.autoPause)}
-                onClick={() => updateProfile({ autoPause: !user?.autoPause })}
+              <ToggleRow
                 label="Auto-Pause Saat Diam"
+                hint="Timer berhenti otomatis saat kamu diam."
+                checked={Boolean(user?.autoPause)}
+                onChange={(next) => updateProfile({ autoPause: next })}
               />
             </div>
-          </section>
+            </div>
+          </details>
 
           {/* Sinkronisasi & Backup */}
-          <section className="bg-card border-y sm:border border-hairline sm:mx-4 sm:rounded-2xl p-4 sm:p-5 space-y-3">
-            <h2 className="text-sm font-extrabold">Sinkronisasi Cloud & Backup</h2>
+          <details className="group surface-card rounded-2xl">
+            <summary className="px-4 py-3.5 flex items-center justify-between gap-3 cursor-pointer list-none [&::-webkit-details-marker]:hidden">
+              <div className="min-w-0">
+                <div className="text-sm font-extrabold">Sinkronisasi Cloud & Backup</div>
+                <div className="text-[11px] text-muted truncate">
+                  {user?.isLocalDemo || !isSupabaseConfigured
+                    ? 'Data tersimpan lokal di perangkat ini'
+                    : `${pendingSyncCount} perubahan menunggu sinkron`}
+                </div>
+              </div>
+              <ChevronRight className="w-4 h-4 text-muted shrink-0 transition-transform group-open:rotate-90" aria-hidden="true" />
+            </summary>
+            <div className="px-4 pb-4 pt-1 space-y-3">
             <p className="text-xs text-muted leading-relaxed">
               {user?.isLocalDemo || !isSupabaseConfigured
-                ? 'Data tersimpan lokal di browser perangkat ini. Gunakan Backup JSON secara berkala agar aman.'
+                ? 'Gunakan Backup JSON secara berkala agar data lokal tetap aman.'
                 : `Antrean sinkronisasi: ${pendingSyncCount} perubahan menunggu.`}
             </p>
             <div className="flex flex-wrap gap-2">
@@ -1158,9 +1159,10 @@ export function YouPage() {
                 Restore JSON
               </button>
             </div>
-          </section>
+            </div>
+          </details>
 
-          <div className="px-4 sm:px-4">
+          <div className="pt-1">
             <button
               type="button"
               onClick={() => {
@@ -1215,6 +1217,7 @@ export function YouPage() {
             </div>
             <input
               autoFocus
+              aria-label="Judul latihan"
               value={mTitle}
               onChange={(e) => setMTitle(e.target.value)}
               placeholder="Contoh: Treadmill Pagi"
@@ -1308,6 +1311,7 @@ export function YouPage() {
             </div>
             <textarea
               rows={2}
+              aria-label="Catatan latihan"
               value={mNotes}
               onChange={(e) => setMNotes(e.target.value)}
               placeholder="Catatan singkat..."
@@ -1316,7 +1320,11 @@ export function YouPage() {
             <p className="text-[11px] text-muted">
               Estimasi kalori: <strong>{manualEstimatedCalories} kkal</strong> ({user?.weightKg ?? 65} kg)
             </p>
-            {manualError && <p className="text-xs text-rose-500 font-medium">{manualError}</p>}
+            {manualError && (
+              <p role="alert" className="text-xs text-rose-500 font-medium">
+                {manualError}
+              </p>
+            )}
             <button
               type="submit"
               className="btn-press w-full py-2.5 rounded-full bg-accent text-white text-sm font-bold cursor-pointer"
@@ -1332,6 +1340,13 @@ export function YouPage() {
         checkpoints={selectedRoute?.checkpoints}
         onClose={() => setSelectedSession(null)}
         onDelete={(id) => deleteSession(id, Boolean(user?.isLocalDemo))}
+      />
+
+      <RecapShareModal
+        session={recapSession}
+        routeTitle={routes.find((r) => r.id === recapSession?.routeId)?.title}
+        checkpoints={routes.find((r) => r.id === recapSession?.routeId)?.checkpoints}
+        onClose={() => setRecapSession(null)}
       />
     </div>
   );
@@ -1366,27 +1381,24 @@ function MenuRow({
   );
 }
 
-function ToggleButton({
-  active,
-  onClick,
+function ToggleRow({
   label,
+  hint,
+  checked,
+  onChange,
 }: {
-  active: boolean;
-  onClick: () => void;
   label: string;
+  hint?: string;
+  checked: boolean;
+  onChange: (next: boolean) => void;
 }) {
   return (
-    <button
-      type="button"
-      onClick={onClick}
-      aria-pressed={active}
-      className={`px-3 py-2 rounded-xl border text-left font-semibold transition cursor-pointer ${
-        active
-          ? 'is-selected-soft'
-          : 'border-hairline text-muted hover:text-ink'
-      }`}
-    >
-      {label}: {active ? 'ON' : 'OFF'}
-    </button>
+    <div className="flex items-center justify-between gap-3 py-3">
+      <div className="min-w-0">
+        <div className="font-semibold text-ink">{label}</div>
+        {hint && <div className="text-[11px] text-muted mt-0.5 leading-relaxed">{hint}</div>}
+      </div>
+      <Switch checked={checked} onChange={onChange} label={label} />
+    </div>
   );
 }

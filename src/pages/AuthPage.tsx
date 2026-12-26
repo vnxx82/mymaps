@@ -1,17 +1,89 @@
 import { useState } from 'react';
-import { ShieldCheck, ArrowRight, HardDrive, Loader2 } from 'lucide-react';
-import { RoutePinIcon, WalkerIcon } from '../components/ui/SportIcons';
+import { AnimatePresence, motion } from 'motion/react';
+import { ArrowRight, ChevronDown, HardDrive, Loader2 } from 'lucide-react';
 import { useAuthStore } from '../store/useAuthStore';
 import { isSupabaseConfigured } from '../lib/supabase';
 
+const INPUT_CLASS =
+  'w-full px-3.5 py-2.5 rounded-xl bg-subtle border border-hairline text-sm text-ink placeholder:text-muted';
+
+const EASE: [number, number, number, number] = [0.22, 1, 0.36, 1];
+
+const REVEAL = {
+  initial: { opacity: 0, y: 10 },
+  animate: { opacity: 1, y: 0 },
+};
+
+const FEATURES = [
+  {
+    label: 'Ukur rute',
+    desc: 'Gambar jalur atau tempel tautan, lalu tandai checkpoint penting di sepanjang rute.',
+  },
+  {
+    label: 'Rekam GPS',
+    desc: 'Pantau jarak, pace, dan arahan checkpoint tanpa harus terus melihat layar.',
+  },
+  {
+    label: 'Program',
+    desc: 'Susun target latihan mingguan, lalu centang sesi yang sudah selesai.',
+  },
+];
+
+function GoogleIcon() {
+  return (
+    <svg viewBox="0 0 48 48" className="h-4 w-4 shrink-0" aria-hidden="true">
+      <path
+        fill="#EA4335"
+        d="M24 9.5c3.54 0 6.71 1.22 9.21 3.6l6.85-6.85C35.9 2.38 30.47 0 24 0 14.62 0 6.51 5.38 2.56 13.22l7.98 6.19C12.43 13.72 17.74 9.5 24 9.5z"
+      />
+      <path
+        fill="#4285F4"
+        d="M46.98 24.55c0-1.57-.15-3.09-.38-4.55H24v9.02h12.94c-.58 2.96-2.26 5.48-4.78 7.18l7.73 6c4.51-4.18 7.09-10.36 7.09-17.65z"
+      />
+      <path
+        fill="#FBBC05"
+        d="M10.53 28.59c-.48-1.45-.76-2.99-.76-4.59s.27-3.14.76-4.59l-7.98-6.19C.92 16.46 0 20.12 0 24c0 3.88.92 7.54 2.56 10.78l7.97-6.19z"
+      />
+      <path
+        fill="#34A853"
+        d="M24 48c6.48 0 11.93-2.13 15.89-5.81l-7.73-6c-2.15 1.45-4.92 2.3-8.16 2.3-6.26 0-11.57-4.22-13.47-9.91l-7.98 6.19C6.51 42.62 14.62 48 24 48z"
+      />
+    </svg>
+  );
+}
+
+function ErrorAlert({ message }: { message: string }) {
+  return (
+    <motion.div
+      role="alert"
+      initial={{ opacity: 0, y: -4 }}
+      animate={{ opacity: 1, y: 0 }}
+      exit={{ opacity: 0 }}
+      transition={{ duration: 0.18, ease: 'easeOut' }}
+      className="rounded-xl border border-rose-200 bg-rose-50 p-3 text-xs text-rose-700 dark:border-rose-900 dark:bg-rose-950/40 dark:text-rose-300"
+    >
+      {message}
+    </motion.div>
+  );
+}
+
 export function AuthPage() {
-  const { signInEmail, signUpEmail, signInLocalDemo, loading, error, clearError } = useAuthStore();
+  const { signInEmail, signInGoogle, signUpEmail, signInLocalDemo, loading, error, clearError } =
+    useAuthStore();
   const [mode, setMode] = useState<'login' | 'register'>('login');
+  const [googleLoading, setGoogleLoading] = useState(false);
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [displayName, setDisplayName] = useState('');
   const [localName, setLocalName] = useState('');
-  const [showCloudInfo, setShowCloudInfo] = useState(isSupabaseConfigured);
+  const [showCloudInfo, setShowCloudInfo] = useState(false);
+
+  const handleLocalSubmit = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (loading) return;
+    clearError();
+    signInLocalDemo(localName.trim() || 'Pelari MyMaps');
+  };
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -23,288 +95,378 @@ export function AuthPage() {
     }
   };
 
+  const switchMode = (next: 'login' | 'register') => {
+    clearError();
+    setMode(next);
+  };
+
+  const handleGoogle = async () => {
+    if (loading || googleLoading) return;
+    setGoogleLoading(true);
+    await signInGoogle();
+    if (useAuthStore.getState().error) setGoogleLoading(false);
+  };
+
   return (
-    <div className="min-h-screen flex flex-col lg:flex-row bg-canvas text-ink">
-      {/* Panel editorial datar (tanpa gradien & tanpa blob dekoratif) */}
-      <div className="lg:w-[48%] bg-hero-flat text-white p-7 sm:p-11 flex flex-col justify-between border-b lg:border-b-0 lg:border-r border-slate-800">
-        <div className="flex items-center justify-between">
-          <div className="flex items-center gap-2.5">
-            <div className="w-9 h-9 rounded-xl bg-accent flex items-center justify-center">
-              <svg viewBox="0 0 24 24" className="w-5 h-5 text-white" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="butt" strokeLinejoin="round" aria-hidden="true" focusable="false">
-                <path d="M5 17c2 0 3-4 5-4s2 3 4 3 3-7 5-9" />
-                <circle cx="5" cy="17" r="1.6" fill="currentColor" stroke="none" />
-                <circle cx="19" cy="7" r="1.6" fill="currentColor" stroke="none" />
-              </svg>
-            </div>
-            <span className="text-xl font-extrabold tracking-tight">MyMaps</span>
-          </div>
-          <span className="font-mono text-[11px] text-slate-400 tracking-wide">
-            LARI • JALAN • UKUR RUTE
-          </span>
-        </div>
+    <div className="min-h-screen bg-canvas text-ink lg:grid lg:grid-cols-2">
+      {/* Panel kiri: hanya desktop (split-screen) */}
+      <aside className="hidden border-r border-white/10 bg-hero-flat text-white lg:flex lg:flex-col lg:justify-between lg:gap-12 lg:p-12 xl:p-16">
+        <motion.div
+          initial={{ opacity: 0 }}
+          animate={{ opacity: 1 }}
+          transition={{ duration: 0.4, ease: EASE }}
+          className="flex items-center gap-3"
+        >
+          <img
+            src="/icons/icon.svg"
+            alt=""
+            width={40}
+            height={40}
+            className="h-10 w-10 rounded-full ring-1 ring-white/25"
+          />
+          <span className="text-lg font-extrabold tracking-tight">MyMaps</span>
+        </motion.div>
 
-        <div className="mt-9 lg:mt-0 space-y-6">
-          <div className="space-y-3">
-            <h1 className="text-3xl sm:text-4xl font-extrabold leading-[1.12] tracking-tight">
-              Alat ukur rute lari
-              <br />
-              sampai ke gang sempit.
-            </h1>
-            <p className="text-slate-300 text-sm sm:text-[15px] max-w-md leading-relaxed">
-              Rancang jalur pejalan kaki, tandai checkpoint dengan radius geofence,
-              dan catat progress latihan langsung dari browser HP atau PC.
-            </p>
-          </div>
+        <motion.div
+          {...REVEAL}
+          transition={{ duration: 0.45, ease: EASE, delay: 0.05 }}
+          className="max-w-lg space-y-5"
+        >
+          <p className="text-[11px] font-semibold uppercase tracking-[0.18em] text-[#6eb7ff]">
+            Lari · Jalan · Ukur Rute
+          </p>
+          <p className="text-4xl font-extrabold leading-[1.08] tracking-tight xl:text-[2.75rem]">
+            Rute sampai gang sempit, tercatat rapi.
+          </p>
+          <p className="max-w-md text-[15px] leading-relaxed text-slate-300">
+            Ukur jalur, simpan checkpoint, dan jalankan program latihan mingguan. Tanpa akun pun
+            bisa.
+          </p>
+        </motion.div>
 
-          {/* Diagram skematis rute lapangan (bukan klaim metrik pemasaran) */}
-          <div className="rounded-2xl border border-slate-800 bg-slate-900/70 p-4 space-y-3">
-            <div className="flex items-center justify-between text-[11px] font-mono text-slate-400">
-              <span>DIAGRAM RUTE • LOOP CONTOH</span>
-              <span className="text-slate-300">SNAP + MANUAL</span>
-            </div>
-            <svg
-              viewBox="0 0 340 120"
-              className="w-full h-28 block"
-              role="img"
-              aria-label="Ilustrasi rute gang dengan checkpoint"
-            >
-              <defs>
-                <pattern id="auth-grid" width="20" height="20" patternUnits="userSpaceOnUse">
-                  <path d="M 20 0 L 0 0 0 20" fill="none" stroke="rgba(148,163,184,0.14)" strokeWidth="0.8" />
-                </pattern>
-              </defs>
-              <rect width="340" height="120" rx="10" fill="url(#auth-grid)" />
-              {/* Segmen snap */}
-              <polyline
-                points="32,90 88,82 118,46 198,38 232,76"
-                fill="none"
-                stroke="#0a84ff"
-                strokeWidth="3.2"
-                strokeLinecap="round"
-                strokeLinejoin="round"
-              />
-              {/* Segmen manual (gang belum terpetakan) */}
-              <polyline
-                points="232,76 296,62 308,28"
-                fill="none"
-                stroke="#94A3B8"
-                strokeWidth="2.6"
-                strokeDasharray="6 5"
-                strokeLinecap="round"
-              />
-              {/* Titik checkpoint */}
-              <circle cx="32" cy="90" r="6" fill="#059669" stroke="#0F172A" strokeWidth="2" />
-              <text x="26" y="110" fill="#CBD5E1" fontSize="9" fontFamily="monospace">S</text>
-
-              <circle cx="118" cy="46" r="5" fill="#0a84ff" stroke="#FFFFFF" strokeWidth="1.8" />
-              <text x="106" y="34" fill="#CBD5E1" fontSize="9" fontFamily="monospace">CP1</text>
-
-              <circle cx="232" cy="76" r="5" fill="#0284C7" stroke="#FFFFFF" strokeWidth="1.8" />
-              <text x="219" y="96" fill="#CBD5E1" fontSize="9" fontFamily="monospace">AIR</text>
-
-              <circle cx="308" cy="28" r="6" fill="#FFFFFF" stroke="#0a84ff" strokeWidth="2.2" />
-              <text x="303" y="16" fill="#CBD5E1" fontSize="9" fontFamily="monospace">F</text>
-            </svg>
-            <div className="flex flex-wrap gap-x-5 gap-y-1.5 text-[11px] text-slate-400">
-              <span className="inline-flex items-center gap-1.5">
-                <RoutePinIcon className="w-4 h-4 text-slate-300" />
-                Routing gang & manual hybrid
-              </span>
-              <span className="inline-flex items-center gap-1.5">
-                <WalkerIcon className="w-4 h-4 text-slate-300" />
-                Filter noise GPS & Vincenty
-              </span>
-              <span className="inline-flex items-center gap-1.5">
-                <ShieldCheck className="w-3.5 h-3.5 text-slate-300" />
-                Tersimpan aman di perangkat
-              </span>
-            </div>
-          </div>
-        </div>
-
-        <p className="mt-8 text-xs text-slate-500">
-          Dirancang ringan untuk pemakaian pribadi dan review rute bersama teman (ekspor/impor GPX).
-        </p>
-      </div>
-
-      {/* Form login kanan / bawah */}
-      <div className="flex-1 flex items-center justify-center p-6 sm:p-10">
-        <div className="w-full max-w-md surface-card rounded-2xl p-6 sm:p-8 space-y-6">
-          <div>
-            <h2 className="text-2xl font-extrabold text-ink tracking-tight">
-              {mode === 'login' ? 'Masuk ke MyMaps' : 'Buat Akun Baru'}
-            </h2>
-            <p className="text-sm text-muted mt-1">
-              {isSupabaseConfigured
-                ? 'Sinkronkan rute, checkpoint, dan catatan latihanmu ke cloud.'
-                : 'Mode cloud belum dihubungkan — langsung gunakan Mode Lokal di perangkat ini.'}
-            </p>
-          </div>
-
-          {/* Satu-satunya tombol aksen utama pada layar */}
-          <div className="space-y-2.5">
-            <div>
-              <label
-                htmlFor="local-display-name"
-                className="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1"
+        <motion.div
+          {...REVEAL}
+          transition={{ duration: 0.45, ease: EASE, delay: 0.12 }}
+          className="max-w-lg"
+        >
+          <dl className="border-t border-white/10">
+            {FEATURES.map(({ label, desc }) => (
+              <div
+                key={label}
+                className="flex gap-5 border-b border-white/10 py-3.5 xl:gap-8"
               >
-                Nama Panggilan (opsional)
-              </label>
-              <input
-                id="local-display-name"
-                type="text"
-                maxLength={40}
-                value={localName}
-                onChange={(e) => setLocalName(e.target.value)}
-                placeholder="Contoh: Raka"
-                className="w-full px-3.5 py-2.5 rounded-xl bg-subtle border border-hairline text-sm focus:outline-none focus:ring-2 focus:ring-[var(--color-accent)]"
-              />
-            </div>
-            <button
-              type="button"
-              disabled={loading}
-              onClick={() => signInLocalDemo(localName.trim() || 'Pelari MyMaps')}
-              className="btn-press w-full flex items-center justify-center gap-2.5 px-4 py-3.5 rounded-xl bg-accent text-white font-semibold text-sm cursor-pointer disabled:opacity-60"
-            >
-              {loading ? (
-                <Loader2 className="w-4 h-4 motion-safe:animate-spin" aria-hidden="true" />
-              ) : (
-                <HardDrive className="w-4 h-4" aria-hidden="true" />
-              )}
-              Mulai Pakai (Mode Lokal / Offline)
-              <ArrowRight className="w-4 h-4" aria-hidden="true" />
-            </button>
-            <p className="text-[11px] text-muted leading-relaxed">
-              Cocok untuk langsung mencoba. Semua rute &amp; catatan disimpan di browser perangkat ini dan bisa dicadangkan kapan saja lewat menu <strong>Backup JSON</strong>.
-            </p>
-          </div>
-
-          <div className="relative flex items-center gap-3">
-            <div className="flex-1 h-px bg-slate-200 dark:bg-slate-800" />
-            <button
-              type="button"
-              onClick={() => setShowCloudInfo((v) => !v)}
-              className="text-[11px] font-medium text-muted uppercase tracking-wider hover:text-ink cursor-pointer"
-            >
-              {isSupabaseConfigured
-                ? 'atau akun Supabase'
-                : showCloudInfo
-                ? 'Sembunyikan info akun cloud'
-                : 'Info sinkronisasi cloud'}
-            </button>
-            <div className="flex-1 h-px bg-slate-200 dark:bg-slate-800" />
-          </div>
-
-          {!isSupabaseConfigured ? (
-            showCloudInfo && (
-              <div className="p-3.5 rounded-xl bg-subtle border border-hairline text-xs text-muted leading-relaxed space-y-1">
-                <p className="font-semibold text-ink">Akun Cloud belum diaktifkan</p>
-                <p>
-                  Pengelola aplikasi belum menghubungkan server Supabase. Kamu tetap bisa memakai seluruh fitur MyMaps lewat <strong>Mode Lokal</strong> di atas dan berbagi rute ke teman menggunakan file <strong>GPX</strong>.
-                </p>
+                <dt className="w-24 shrink-0 text-xs font-semibold text-slate-100 xl:w-28">
+                  {label}
+                </dt>
+                <dd className="text-xs leading-relaxed text-slate-400">{desc}</dd>
               </div>
-            )
-          ) : (
-            <>
-              <form onSubmit={handleSubmit} className="space-y-4">
-            {mode === 'register' && (
-              <div>
+            ))}
+          </dl>
+          <p className="pt-4 text-xs text-slate-400">
+            Dirancang ringan untuk pemakaian pribadi. Data lokal tetap di perangkatmu.
+          </p>
+        </motion.div>
+      </aside>
+
+      {/* Kolom kanan: form di desktop, satu kolom penuh di bawah lg */}
+      <main className="flex min-h-screen items-start px-5 py-10 sm:px-8 lg:items-center lg:px-12 lg:py-14 xl:px-16">
+        <div className="mx-auto w-full max-w-sm lg:mx-0">
+          {/* Brand: hanya mobile/tablet */}
+          <motion.header
+            {...REVEAL}
+            transition={{ duration: 0.4, ease: EASE }}
+            className="mb-9 space-y-2 lg:hidden"
+          >
+            <img
+              src="/icons/icon.svg"
+              alt=""
+              width={56}
+              height={56}
+              className="h-14 w-14 rounded-full ring-1 ring-black/10 dark:ring-white/20"
+            />
+            <h1 className="pt-2 text-2xl font-extrabold tracking-tight text-ink">MyMaps</h1>
+            <p className="text-sm leading-relaxed text-muted">
+              Program latihan dan alat ukur rute lari sampai ke gang sempit.
+            </p>
+          </motion.header>
+
+          {/* Judul: hanya desktop */}
+          <motion.div
+            {...REVEAL}
+            transition={{ duration: 0.4, ease: EASE }}
+            className="mb-8 hidden space-y-1.5 lg:block"
+          >
+            <h1 className="text-2xl font-extrabold tracking-tight text-ink">Masuk atau mulai</h1>
+            <p className="text-sm leading-relaxed text-muted">
+              Pilih Mode Lokal untuk langsung pakai, atau masuk dengan akun cloud.
+            </p>
+          </motion.div>
+
+          <motion.section
+            aria-label="Form masuk"
+            {...REVEAL}
+            transition={{ duration: 0.45, ease: EASE, delay: 0.08 }}
+            className="space-y-9"
+          >
+            {/* Jalur utama: Mode Lokal */}
+            <form onSubmit={handleLocalSubmit} className="space-y-3.5">
+              <div className="flex items-baseline justify-between gap-3">
+                <h2 className="text-sm font-bold text-ink">Mode Lokal</h2>
+                <span className="text-[11px] text-muted">Data di browser ini</span>
+              </div>
+
+              <div className="space-y-1.5">
                 <label
-                  htmlFor="auth-display-name"
-                  className="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1.5"
+                  htmlFor="local-display-name"
+                  className="block text-xs font-semibold text-muted"
                 >
-                  Nama Tampilan
+                  Nama panggilan <span className="font-normal">(opsional)</span>
                 </label>
                 <input
-                  id="auth-display-name"
+                  id="local-display-name"
                   type="text"
-                  required
-                  autoComplete="name"
-                  value={displayName}
-                  onChange={(e) => setDisplayName(e.target.value)}
-                  placeholder="Contoh: Raka Pratama"
-                  className="w-full px-3.5 py-2.5 rounded-xl bg-subtle border border-hairline text-sm focus:outline-none focus:ring-2 focus:ring-[var(--color-accent)]"
+                  maxLength={40}
+                  value={localName}
+                  onChange={(e) => setLocalName(e.target.value)}
+                  placeholder="Contoh: Raka"
+                  autoComplete="nickname"
+                  className={INPUT_CLASS}
                 />
               </div>
-            )}
 
-            <div>
-              <label
-                htmlFor="auth-email"
-                className="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1.5"
+              <button
+                type="submit"
+                disabled={loading || googleLoading}
+                className="btn-press flex w-full cursor-pointer items-center justify-center gap-2 rounded-full bg-accent px-4 py-3 text-sm font-bold text-white disabled:opacity-60"
               >
-                Email
-              </label>
-              <input
-                id="auth-email"
-                type="email"
-                required
-                autoComplete="email"
-                value={email}
-                onChange={(e) => setEmail(e.target.value)}
-                placeholder="nama@email.com"
-                className="w-full px-3.5 py-2.5 rounded-xl bg-subtle border border-hairline text-sm focus:outline-none focus:ring-2 focus:ring-[var(--color-accent)]"
-              />
+                {loading ? (
+                  <Loader2 className="h-4 w-4 motion-safe:animate-spin" aria-hidden="true" />
+                ) : (
+                  <HardDrive className="h-4 w-4" aria-hidden="true" />
+                )}
+                Mulai Pakai
+                <ArrowRight className="h-4 w-4" aria-hidden="true" />
+              </button>
+
+              <AnimatePresence initial={false}>
+                {error && !isSupabaseConfigured && <ErrorAlert message={error} />}
+              </AnimatePresence>
+
+              <p className="text-xs leading-relaxed text-muted">
+                Bisa dicadangkan lewat <strong className="font-semibold text-ink">Backup JSON</strong>{' '}
+                di menu Kamu.
+              </p>
+            </form>
+
+            <div className="flex items-center gap-3">
+              <div className="h-px flex-1 bg-hairline" aria-hidden="true" />
+              <span className="text-[11px] font-medium uppercase tracking-wider text-muted">
+                akun cloud
+              </span>
+              <div className="h-px flex-1 bg-hairline" aria-hidden="true" />
             </div>
 
-            <div>
-              <label
-                htmlFor="auth-password"
-                className="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1.5"
-              >
-                Password
-              </label>
-              <input
-                id="auth-password"
-                type="password"
-                required
-                minLength={6}
-                autoComplete={mode === 'login' ? 'current-password' : 'new-password'}
-                value={password}
-                onChange={(e) => setPassword(e.target.value)}
-                placeholder="Minimal 6 karakter"
-                className="w-full px-3.5 py-2.5 rounded-xl bg-subtle border border-hairline text-sm focus:outline-none focus:ring-2 focus:ring-[var(--color-accent)]"
-              />
-            </div>
+            {!isSupabaseConfigured ? (
+              <div className="space-y-2.5">
+                <p className="text-xs leading-relaxed text-muted">
+                  Akun cloud belum diaktifkan di build ini. Semua fitur tetap bisa dipakai lewat
+                  Mode Lokal.
+                </p>
+                <button
+                  type="button"
+                  onClick={() => setShowCloudInfo((v) => !v)}
+                  aria-expanded={showCloudInfo}
+                  aria-controls="cloud-info-panel"
+                  className="inline-flex cursor-pointer items-center gap-1.5 text-xs font-semibold text-ink underline decoration-hairline underline-offset-4 hover:decoration-accent"
+                >
+                  Kenapa belum aktif?
+                  <ChevronDown
+                    className={`h-3.5 w-3.5 shrink-0 transition-transform motion-reduce:transition-none ${
+                      showCloudInfo ? 'rotate-180' : ''
+                    }`}
+                    aria-hidden="true"
+                  />
+                </button>
+                <AnimatePresence initial={false}>
+                  {showCloudInfo && (
+                    <motion.div
+                      key="cloud-info"
+                      id="cloud-info-panel"
+                      initial={{ height: 0, opacity: 0 }}
+                      animate={{ height: 'auto', opacity: 1 }}
+                      exit={{ height: 0, opacity: 0 }}
+                      transition={{ duration: 0.22, ease: EASE }}
+                      className="overflow-hidden"
+                    >
+                      <p className="pt-1 text-xs leading-relaxed text-muted">
+                        Server Supabase belum terhubung ke aplikasi ini. Pakai Mode Lokal di atas,
+                        lalu berbagi rute dengan file{' '}
+                        <strong className="font-semibold text-ink">GPX</strong>.
+                      </p>
+                    </motion.div>
+                  )}
+                </AnimatePresence>
+              </div>
+            ) : (
+              <div className="space-y-6">
+                <AnimatePresence initial={false}>
+                  {error && <ErrorAlert message={error} />}
+                </AnimatePresence>
 
-            {error && (
-              <div
-                role="alert"
-                className="p-3 rounded-xl bg-rose-50 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-900 text-xs text-rose-700 dark:text-rose-300"
-              >
-                {error}
+                <button
+                  type="button"
+                  onClick={handleGoogle}
+                  disabled={loading || googleLoading}
+                  className="btn-press flex w-full cursor-pointer items-center justify-center gap-2.5 rounded-full border border-hairline bg-card px-4 py-2.5 text-sm font-semibold text-ink hover:bg-subtle disabled:opacity-60"
+                >
+                  {googleLoading ? (
+                    <Loader2 className="h-4 w-4 motion-safe:animate-spin" aria-hidden="true" />
+                  ) : (
+                    <GoogleIcon />
+                  )}
+                  {googleLoading ? 'Membuka halaman Google...' : 'Lanjutkan dengan Google'}
+                </button>
+
+                <div className="flex items-center gap-3">
+                  <div className="h-px flex-1 bg-hairline" aria-hidden="true" />
+                  <span className="text-[11px] font-medium uppercase tracking-wider text-muted">
+                    atau email
+                  </span>
+                  <div className="h-px flex-1 bg-hairline" aria-hidden="true" />
+                </div>
+
+              <form onSubmit={handleSubmit} className="space-y-4">
+                <div className="flex items-center justify-between gap-3">
+                  <h2 className="text-sm font-bold text-ink">Masuk dengan email</h2>
+                  <div
+                    role="group"
+                    aria-label="Pilih mode akun"
+                    className="flex items-center gap-5 text-xs"
+                  >
+                    <button
+                      type="button"
+                      aria-pressed={mode === 'login'}
+                      onClick={() => switchMode('login')}
+                      className={`relative cursor-pointer pb-1 font-semibold transition-colors motion-reduce:transition-none ${
+                        mode === 'login' ? 'text-ink' : 'text-muted hover:text-ink'
+                      }`}
+                    >
+                      Masuk
+                      {mode === 'login' && (
+                        <motion.span
+                          layoutId="auth-mode-underline"
+                          className="absolute inset-x-0 bottom-0 h-0.5 rounded-full bg-accent"
+                          transition={{ duration: 0.22, ease: EASE }}
+                        />
+                      )}
+                    </button>
+                    <button
+                      type="button"
+                      aria-pressed={mode === 'register'}
+                      onClick={() => switchMode('register')}
+                      className={`relative cursor-pointer pb-1 font-semibold transition-colors motion-reduce:transition-none ${
+                        mode === 'register' ? 'text-ink' : 'text-muted hover:text-ink'
+                      }`}
+                    >
+                      Daftar
+                      {mode === 'register' && (
+                        <motion.span
+                          layoutId="auth-mode-underline"
+                          className="absolute inset-x-0 bottom-0 h-0.5 rounded-full bg-accent"
+                          transition={{ duration: 0.22, ease: EASE }}
+                        />
+                      )}
+                    </button>
+                  </div>
+                </div>
+
+                <AnimatePresence initial={false} mode="popLayout">
+                  {mode === 'register' && (
+                    <motion.div
+                      key="display-name-field"
+                      initial={{ opacity: 0, height: 0 }}
+                      animate={{ opacity: 1, height: 'auto' }}
+                      exit={{ opacity: 0, height: 0 }}
+                      transition={{ duration: 0.22, ease: EASE }}
+                      className="space-y-1.5 overflow-hidden"
+                    >
+                      <label
+                        htmlFor="auth-display-name"
+                        className="block text-xs font-semibold text-muted"
+                      >
+                        Nama tampilan
+                      </label>
+                      <input
+                        id="auth-display-name"
+                        type="text"
+                        required
+                        autoComplete="name"
+                        value={displayName}
+                        onChange={(e) => setDisplayName(e.target.value)}
+                        placeholder="Contoh: Raka Pratama"
+                        className={INPUT_CLASS}
+                      />
+                    </motion.div>
+                  )}
+                </AnimatePresence>
+
+                <div className="space-y-1.5">
+                  <label htmlFor="auth-email" className="block text-xs font-semibold text-muted">
+                    Email
+                  </label>
+                  <input
+                    id="auth-email"
+                    type="email"
+                    required
+                    autoComplete="email"
+                    value={email}
+                    onChange={(e) => setEmail(e.target.value)}
+                    placeholder="nama@email.com"
+                    className={INPUT_CLASS}
+                  />
+                </div>
+
+                <div className="space-y-1.5">
+                  <label htmlFor="auth-password" className="block text-xs font-semibold text-muted">
+                    Password
+                  </label>
+                  <input
+                    id="auth-password"
+                    type="password"
+                    required
+                    minLength={6}
+                    autoComplete={mode === 'login' ? 'current-password' : 'new-password'}
+                    value={password}
+                    onChange={(e) => setPassword(e.target.value)}
+                    placeholder="Minimal 6 karakter"
+                    className={INPUT_CLASS}
+                  />
+                </div>
+
+                <button
+                  type="submit"
+                  disabled={loading || googleLoading}
+                  className="btn-press inline-flex w-full cursor-pointer items-center justify-center gap-2 rounded-full border border-hairline px-4 py-2.5 text-sm font-semibold text-ink hover:bg-subtle disabled:opacity-60"
+                >
+                  {loading && (
+                    <Loader2 className="h-4 w-4 motion-safe:animate-spin" aria-hidden="true" />
+                  )}
+                  {mode === 'login' ? 'Masuk dengan Email' : 'Daftar Akun'}
+                </button>
+              </form>
               </div>
             )}
+          </motion.section>
 
-            <button
-              type="submit"
-              disabled={loading}
-              className="btn-press w-full inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl border border-slate-300 dark:border-slate-700 hover:bg-subtle text-ink font-semibold text-sm cursor-pointer disabled:opacity-60"
-            >
-              {loading && (
-                <Loader2 className="w-4 h-4 motion-safe:animate-spin" aria-hidden="true" />
-              )}
-              {mode === 'login' ? 'Masuk dengan Email' : 'Daftar Akun'}
-            </button>
-          </form>
-
-          <p className="text-center text-xs text-muted">
-            {mode === 'login' ? 'Belum punya akun? ' : 'Sudah punya akun? '}
-            <button
-              type="button"
-              onClick={() => {
-                clearError();
-                setMode(mode === 'login' ? 'register' : 'login');
-              }}
-              className="font-semibold text-ink underline underline-offset-4 hover:text-accent-safe cursor-pointer"
-            >
-              {mode === 'login' ? 'Daftar sekarang' : 'Masuk'}
-            </button>
-          </p>
-            </>
-          )}
+          <motion.p
+            {...REVEAL}
+            transition={{ duration: 0.4, ease: EASE, delay: 0.14 }}
+            className="mt-9 text-xs leading-relaxed text-muted lg:hidden"
+          >
+            Dirancang ringan untuk pemakaian pribadi. Data lokal tetap di perangkatmu.
+          </motion.p>
         </div>
-      </div>
+      </main>
     </div>
   );
 }

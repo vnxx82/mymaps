@@ -46,11 +46,19 @@ export function ProgramsPage() {
     },
   ]);
   const [toast, setToast] = useState<string | null>(null);
+  const toastTimerRef = useRef<number | null>(null);
 
   const showToast = (msg: string) => {
     setToast(msg);
-    window.setTimeout(() => setToast(null), 2600);
+    if (toastTimerRef.current != null) window.clearTimeout(toastTimerRef.current);
+    toastTimerRef.current = window.setTimeout(() => setToast(null), 2600);
   };
+
+  useEffect(() => {
+    return () => {
+      if (toastTimerRef.current != null) window.clearTimeout(toastTimerRef.current);
+    };
+  }, []);
 
   // Alur "Pakai di Program" dari menu Peta: buka form Buat Baru & tautkan rute + checkpoint.
   useEffect(() => {
@@ -217,32 +225,34 @@ export function ProgramsPage() {
     showToast(existing ? 'Perubahan program disimpan' : 'Program disimpan & diaktifkan');
   };
 
+  const weekDays = activeProgram
+    ? activeProgram.days.filter((d) => d.weekNumber === selectedWeek)
+    : [];
+
   return (
-    <div className="max-w-2xl mx-auto px-4 py-5 space-y-4">
-      <div className="flex items-center justify-between gap-2">
-        <h1 className="text-xl font-extrabold tracking-tight">Program</h1>
-        {toast && (
-          <span
-            role="status"
-            className="px-3 py-1 rounded-full bg-accent text-white text-xs font-semibold"
-          >
-            {toast}
-          </span>
-        )}
-      </div>
+    <div className="max-w-2xl mx-auto px-4 py-5 pb-8 space-y-4">
+      <h1 className="text-xl font-extrabold tracking-tight">Program</h1>
+
+      {toast && (
+        <div
+          role="status"
+          className="fixed bottom-24 left-1/2 -translate-x-1/2 z-50 max-w-[90vw] px-4 py-2 rounded-full bg-accent text-white text-xs font-semibold shadow-lg pointer-events-none"
+        >
+          {toast}
+        </div>
+      )}
 
       {/* 2 Tab Sederhana */}
       <div
-        role="tablist"
+        role="group"
         aria-label="Menu program latihan"
         className="grid grid-cols-2 gap-1 p-1 rounded-full bg-subtle border border-hairline"
       >
         <button
           type="button"
-          role="tab"
-          aria-selected={tab === 'active'}
+          aria-pressed={tab === 'active'}
           onClick={() => setTab('active')}
-          className={`flex items-center justify-center gap-1.5 py-2 rounded-full text-xs font-bold transition cursor-pointer ${
+          className={`btn-press flex items-center justify-center gap-1.5 py-2 rounded-full text-xs font-bold transition cursor-pointer ${
             tab === 'active' ? 'bg-card text-ink shadow-xs' : 'text-muted hover:text-ink'
           }`}
         >
@@ -251,10 +261,9 @@ export function ProgramsPage() {
         </button>
         <button
           type="button"
-          role="tab"
-          aria-selected={tab === 'builder'}
+          aria-pressed={tab === 'builder'}
           onClick={() => setTab('builder')}
-          className={`flex items-center justify-center gap-1.5 py-2 rounded-full text-xs font-bold transition cursor-pointer ${
+          className={`btn-press flex items-center justify-center gap-1.5 py-2 rounded-full text-xs font-bold transition cursor-pointer ${
             tab === 'builder' ? 'bg-card text-ink shadow-xs' : 'text-muted hover:text-ink'
           }`}
         >
@@ -273,7 +282,7 @@ export function ProgramsPage() {
               </span>
               <div className="space-y-1">
                 <p className="font-bold text-sm text-ink">Belum ada program</p>
-                <p className="text-xs text-muted">
+                <p className="text-xs text-muted max-w-xs mx-auto">
                   Buat jadwal latihanmu sendiri dan tautkan rute dari Peta.
                 </p>
               </div>
@@ -289,14 +298,16 @@ export function ProgramsPage() {
           ) : (
             <>
               {/* Ringkasan Program Aktif */}
-              <div className="surface-card rounded-2xl p-4 space-y-3">
+              <section className="surface-card rounded-2xl p-4 space-y-3">
                 <div className="flex items-start justify-between gap-3">
                   <div className="min-w-0">
                     <h2 className="text-base font-extrabold text-ink truncate">
                       {activeProgram.title}
                     </h2>
                     {activeProgram.description && (
-                      <p className="text-xs text-muted mt-0.5">{activeProgram.description}</p>
+                      <p className="text-xs text-muted mt-0.5 line-clamp-2">
+                        {activeProgram.description}
+                      </p>
                     )}
                   </div>
                   <div className="flex items-center gap-0.5 shrink-0">
@@ -312,6 +323,7 @@ export function ProgramsPage() {
                     <button
                       type="button"
                       aria-label={`Hapus program ${activeProgram.title}`}
+                      title="Hapus program"
                       onClick={() => {
                         if (confirm(`Hapus program "${activeProgram.title}"?`)) {
                           deleteProgram(activeProgram.id, Boolean(user?.isLocalDemo));
@@ -345,12 +357,12 @@ export function ProgramsPage() {
                     />
                   </div>
                 </div>
-              </div>
+              </section>
 
               {/* Filter minggu hanya tampil jika lebih dari 1 minggu */}
               {activeProgram.durationWeeks > 1 && (
                 <div
-                  className="flex gap-1.5 overflow-x-auto pb-0.5"
+                  className="flex gap-1.5 overflow-x-auto no-scrollbar pb-0.5"
                   role="group"
                   aria-label="Pilih minggu program"
                 >
@@ -360,7 +372,7 @@ export function ProgramsPage() {
                       type="button"
                       aria-pressed={selectedWeek === w}
                       onClick={() => setSelectedWeek(w)}
-                      className={`shrink-0 px-3 py-1.5 rounded-full text-xs font-bold border transition cursor-pointer ${
+                      className={`btn-press shrink-0 px-3.5 py-1.5 rounded-full text-xs font-bold border transition cursor-pointer ${
                         selectedWeek === w
                           ? 'bg-accent text-white border-accent'
                           : 'bg-card border-hairline text-muted hover:text-ink'
@@ -372,18 +384,21 @@ export function ProgramsPage() {
                 </div>
               )}
 
-              {/* Daftar sesi */}
-              <div className="space-y-2">
-                {activeProgram.days
-                  .filter((d) => d.weekNumber === selectedWeek)
-                  .map((day) => {
+              {/* Daftar sesi dalam satu kartu agar lebih tenang */}
+              {weekDays.length === 0 ? (
+                <div className="surface-card rounded-2xl p-6 text-center text-xs text-muted">
+                  Belum ada sesi di minggu ini.
+                </div>
+              ) : (
+                <div className="surface-card rounded-2xl divide-y divide-hairline">
+                  {weekDays.map((day) => {
                     const done = Boolean(day.completedSessionId);
                     const linked = routes.find((r) => r.id === day.linkedRouteId);
                     return (
                       <div
                         key={day.id}
-                        className={`surface-card rounded-2xl p-3.5 flex items-center justify-between gap-3 ${
-                          done ? 'opacity-70' : ''
+                        className={`p-4 flex items-center justify-between gap-3 ${
+                          done ? 'opacity-65' : ''
                         }`}
                       >
                         <div className="flex items-start gap-3 min-w-0 flex-1">
@@ -396,7 +411,7 @@ export function ProgramsPage() {
                                 : `Tandai selesai ${day.title}`
                             }
                             title={done ? 'Batalkan selesai' : 'Tandai selesai manual'}
-                            className="shrink-0 mt-0.5 rounded-full cursor-pointer hover:scale-105 transition"
+                            className="shrink-0 -m-1.5 p-1.5 rounded-full cursor-pointer hover:scale-105 motion-reduce:hover:scale-100 transition"
                           >
                             {done ? (
                               <CheckCircle2 className="w-5 h-5 text-emerald-500" />
@@ -445,7 +460,7 @@ export function ProgramsPage() {
                                 },
                               })
                             }
-                            className="btn-press shrink-0 w-10 h-10 rounded-full bg-accent text-white flex items-center justify-center shadow-sm cursor-pointer"
+                            className="btn-press shrink-0 w-10 h-10 rounded-full bg-accent text-white flex items-center justify-center cursor-pointer"
                             title="Mulai sesi"
                             aria-label={`Mulai sesi ${day.title}`}
                           >
@@ -455,64 +470,68 @@ export function ProgramsPage() {
                       </div>
                     );
                   })}
-              </div>
+                </div>
+              )}
             </>
           )}
 
           {/* Program lain (hanya tampil jika user punya lebih dari 1 program) */}
           {programs.length > 1 && (
-            <div className="pt-2 space-y-2">
+            <div className="pt-1 space-y-2">
               <h3 className="text-[11px] font-bold uppercase tracking-wider text-muted px-1">
                 Program Tersimpan ({programs.length})
               </h3>
-              {programs.map((p) => {
-                const doneCount = p.days.filter((d) => Boolean(d.completedSessionId)).length;
-                const isActive = activeProgram?.id === p.id;
-                return (
-                  <div
-                    key={p.id}
-                    className="surface-card rounded-xl px-4 py-3 flex items-center justify-between gap-3"
-                  >
-                    <div className="min-w-0">
-                      <div className="flex items-center gap-1.5">
-                        <span className="text-sm font-bold text-ink truncate">{p.title}</span>
-                        {isActive && (
-                          <span className="px-1.5 py-0.5 rounded-full bg-accent-soft text-accent-safe text-[10px] font-bold shrink-0">
-                            Aktif
-                          </span>
+              <div className="surface-card rounded-2xl divide-y divide-hairline">
+                {programs.map((p) => {
+                  const doneCount = p.days.filter((d) => Boolean(d.completedSessionId)).length;
+                  const isActive = activeProgram?.id === p.id;
+                  return (
+                    <div
+                      key={p.id}
+                      className="px-4 py-3 flex items-center justify-between gap-3"
+                    >
+                      <div className="min-w-0">
+                        <div className="flex items-center gap-1.5">
+                          <span className="text-sm font-bold text-ink truncate">{p.title}</span>
+                          {isActive && (
+                            <span className="px-1.5 py-0.5 rounded-full bg-accent-soft text-accent-safe text-[10px] font-bold shrink-0">
+                              Aktif
+                            </span>
+                          )}
+                        </div>
+                        <div className="text-[11px] text-muted tabular-nums">
+                          {p.durationWeeks} minggu • {doneCount}/{p.days.length} selesai
+                        </div>
+                      </div>
+                      <div className="flex items-center gap-1.5 shrink-0">
+                        {!isActive && (
+                          <button
+                            type="button"
+                            onClick={() => handleActivateProgram(p)}
+                            className="btn-press px-3 py-1.5 rounded-full bg-accent-soft text-accent-safe text-xs font-bold cursor-pointer"
+                          >
+                            Pakai
+                          </button>
                         )}
-                      </div>
-                      <div className="text-[11px] text-muted tabular-nums">
-                        {p.durationWeeks} minggu • {doneCount}/{p.days.length} selesai
-                      </div>
-                    </div>
-                    <div className="flex items-center gap-1.5 shrink-0">
-                      {!isActive && (
                         <button
                           type="button"
-                          onClick={() => handleActivateProgram(p)}
-                          className="btn-press px-3 py-1.5 rounded-full bg-accent-soft text-accent-safe text-xs font-bold cursor-pointer"
+                          aria-label={`Hapus program ${p.title}`}
+                          title="Hapus program"
+                          onClick={() => {
+                            if (confirm(`Hapus program "${p.title}"?`)) {
+                              deleteProgram(p.id, Boolean(user?.isLocalDemo));
+                              showToast(`Program "${p.title}" dihapus`);
+                            }
+                          }}
+                          className="p-2 rounded-lg text-muted hover:text-rose-500 cursor-pointer"
                         >
-                          Pakai
+                          <Trash2 className="w-3.5 h-3.5" aria-hidden="true" />
                         </button>
-                      )}
-                      <button
-                        type="button"
-                        aria-label={`Hapus program ${p.title}`}
-                        onClick={() => {
-                          if (confirm(`Hapus program "${p.title}"?`)) {
-                            deleteProgram(p.id, Boolean(user?.isLocalDemo));
-                            showToast(`Program "${p.title}" dihapus`);
-                          }
-                        }}
-                        className="p-2 rounded-lg text-muted hover:text-rose-500 cursor-pointer"
-                      >
-                        <Trash2 className="w-3.5 h-3.5" aria-hidden="true" />
-                      </button>
+                      </div>
                     </div>
-                  </div>
-                );
-              })}
+                  );
+                })}
+              </div>
             </div>
           )}
         </div>
@@ -523,7 +542,7 @@ export function ProgramsPage() {
         <div className="surface-card rounded-2xl p-4 space-y-4">
           {editingProgramId && (
             <div className="flex items-center justify-between gap-2 px-3 py-2 rounded-xl bg-accent-soft text-xs text-accent-safe">
-              <span className="font-semibold">
+              <span className="font-semibold truncate">
                 Mengedit: <strong>{bTitle || 'Program'}</strong>
               </span>
               <button
@@ -538,6 +557,7 @@ export function ProgramsPage() {
               </button>
             </div>
           )}
+
           <div className="grid grid-cols-1 sm:grid-cols-[1fr_110px] gap-3">
             <div>
               <label htmlFor="builder-title" className="block text-[11px] font-semibold text-muted mb-1">
@@ -603,12 +623,21 @@ export function ProgramsPage() {
               </button>
             </div>
 
+            {bDays.length === 0 && (
+              <p className="text-xs text-muted text-center py-4 rounded-xl bg-subtle border border-dashed border-hairline">
+                Belum ada sesi. Tekan Tambah Sesi untuk mulai menyusun jadwal.
+              </p>
+            )}
+
             {bDays.map((day, idx) => (
               <div
                 key={day.id}
-                className="p-3 rounded-xl bg-subtle border border-hairline space-y-2"
+                className="p-3.5 rounded-xl bg-subtle border border-hairline space-y-3"
               >
                 <div className="flex items-center gap-2">
+                  <span className="text-[10px] font-mono text-muted w-4 text-center shrink-0">
+                    {idx + 1}
+                  </span>
                   <input
                     value={day.title}
                     onChange={(e) =>
@@ -616,12 +645,14 @@ export function ProgramsPage() {
                         prev.map((d) => (d.id === day.id ? { ...d, title: e.target.value } : d))
                       )
                     }
-                    className="flex-1 px-2.5 py-1.5 rounded-lg bg-card border border-hairline text-xs font-semibold"
+                    className="flex-1 min-w-0 px-2.5 py-2 rounded-lg bg-card border border-hairline text-xs font-semibold"
                     placeholder={`Judul sesi ${idx + 1}`}
+                    aria-label={`Judul sesi ${idx + 1}`}
                   />
                   <button
                     type="button"
                     aria-label={`Hapus sesi ${day.title}`}
+                    title="Hapus sesi"
                     onClick={() => setBDays((prev) => prev.filter((d) => d.id !== day.id))}
                     className="p-1.5 text-muted hover:text-rose-500 rounded-lg cursor-pointer"
                   >
@@ -631,7 +662,7 @@ export function ProgramsPage() {
 
                 <div
                   className={`grid gap-2 text-xs ${
-                    bWeeks > 1 ? 'grid-cols-2 sm:grid-cols-4' : 'grid-cols-3'
+                    bWeeks > 1 ? 'grid-cols-3' : 'grid-cols-2'
                   }`}
                 >
                   {bWeeks > 1 && (
@@ -645,7 +676,7 @@ export function ProgramsPage() {
                           )
                         )
                       }
-                      className="w-full px-2 py-1.5 rounded-lg bg-card border border-hairline"
+                      className="w-full px-2 py-2 rounded-lg bg-card border border-hairline"
                     >
                       {Array.from({ length: bWeeks }, (_, i) => i + 1).map((w) => (
                         <option key={w} value={w}>
@@ -664,7 +695,7 @@ export function ProgramsPage() {
                         )
                       )
                     }
-                    className="w-full px-2 py-1.5 rounded-lg bg-card border border-hairline"
+                    className="w-full px-2 py-2 rounded-lg bg-card border border-hairline"
                   >
                     {[1, 2, 3, 4, 5, 6, 7].map((dw) => (
                       <option key={dw} value={dw}>
@@ -684,7 +715,7 @@ export function ProgramsPage() {
                         )
                       )
                     }
-                    className="w-full px-2 py-1.5 rounded-lg bg-card border border-hairline"
+                    className="w-full px-2 py-2 rounded-lg bg-card border border-hairline"
                   >
                     {(Object.keys(WORKOUT_TYPE_LABELS) as WorkoutType[]).map((wt) => (
                       <option key={wt} value={wt}>
@@ -692,29 +723,36 @@ export function ProgramsPage() {
                       </option>
                     ))}
                   </select>
-                  <input
-                    aria-label="Target jarak dalam km"
-                    type="number"
-                    step="0.1"
-                    min="0.1"
-                    value={(day.targetDistanceM / 1000).toFixed(1)}
-                    onChange={(e) =>
-                      setBDays((prev) =>
-                        prev.map((d) =>
-                          d.id === day.id
-                            ? { ...d, targetDistanceM: Math.round(Number(e.target.value) * 1000) }
-                            : d
-                        )
-                      )
-                    }
-                    placeholder="km"
-                    className="w-full px-2 py-1.5 rounded-lg bg-card border border-hairline tabular-nums"
-                  />
                 </div>
 
-                <div className="flex items-center justify-between gap-2 text-[11px] text-muted">
-                  <label className="inline-flex items-center gap-1.5">
-                    <span>Target pace:</span>
+                <div className="grid grid-cols-2 gap-2 text-xs">
+                  <label className="block">
+                    <span className="block text-[10px] font-semibold text-muted mb-1">
+                      Jarak (km)
+                    </span>
+                    <input
+                      aria-label="Target jarak dalam km"
+                      type="number"
+                      step="0.1"
+                      min="0.1"
+                      value={(day.targetDistanceM / 1000).toFixed(1)}
+                      onChange={(e) =>
+                        setBDays((prev) =>
+                          prev.map((d) =>
+                            d.id === day.id
+                              ? { ...d, targetDistanceM: Math.round(Number(e.target.value) * 1000) }
+                              : d
+                          )
+                        )
+                      }
+                      placeholder="km"
+                      className="w-full px-2.5 py-2 rounded-lg bg-card border border-hairline tabular-nums"
+                    />
+                  </label>
+                  <label className="block">
+                    <span className="block text-[10px] font-semibold text-muted mb-1">
+                      Pace (mnt/km)
+                    </span>
                     <input
                       aria-label={`Target pace sesi ${day.title} dalam menit per km`}
                       type="number"
@@ -730,9 +768,8 @@ export function ProgramsPage() {
                           )
                         );
                       }}
-                      className="w-16 px-2 py-1 rounded-lg bg-card border border-hairline text-ink font-semibold tabular-nums"
+                      className="w-full px-2.5 py-2 rounded-lg bg-card border border-hairline text-ink font-semibold tabular-nums"
                     />
-                    <span>mnt/km ({formatPace(day.targetPaceSecPerKm || 420)})</span>
                   </label>
                 </div>
 
@@ -755,7 +792,7 @@ export function ProgramsPage() {
                         )
                       );
                     }}
-                    className="w-full px-2.5 py-1.5 rounded-lg bg-card border border-hairline text-xs"
+                    className="w-full px-2.5 py-2 rounded-lg bg-card border border-hairline text-xs"
                   >
                     <option value="">Tanpa rute (bebas)</option>
                     {routes.map((r) => (
@@ -772,7 +809,7 @@ export function ProgramsPage() {
           <button
             type="button"
             onClick={handleSaveCustomProgram}
-            className="btn-press w-full py-3 rounded-full bg-accent text-white text-sm font-bold shadow-sm cursor-pointer"
+            className="btn-press w-full py-3 rounded-full bg-accent text-white text-sm font-bold cursor-pointer"
           >
             {editingProgramId ? 'Simpan Perubahan' : 'Simpan & Aktifkan'}
           </button>

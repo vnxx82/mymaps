@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { AnimatePresence, motion } from 'motion/react';
+import { motion } from 'motion/react';
 import { Check, Copy, Download, Link2, Share2, X } from 'lucide-react';
 import type { Checkpoint, WorkoutSession } from '../../types/domain';
 import {
@@ -36,18 +36,10 @@ interface RecapShareModalProps {
   onClose: () => void;
 }
 
-const CHECKER_STYLE = {
-  backgroundColor: '#262626',
-  backgroundImage:
-    'linear-gradient(45deg, #333333 25%, transparent 25%), linear-gradient(-45deg, #333333 25%, transparent 25%), linear-gradient(45deg, transparent 75%, #333333 75%), linear-gradient(-45deg, transparent 75%, #333333 75%)',
-  backgroundSize: '18px 18px',
-  backgroundPosition: '0 0, 0 9px, 9px -9px, -9px 0px',
-};
-
-const TEMPLATES: { id: ShareTemplateId; label: string; isNew?: boolean; opaque?: boolean }[] = [
-  { id: 'milestone', label: 'Pencapaian', isNew: false },
-  { id: 'start-time', label: 'Waktu Mulai', isNew: true },
-  { id: 'location-pill', label: 'Lokasi & Rute', isNew: true },
+const TEMPLATES: { id: ShareTemplateId; label: string; opaque?: boolean }[] = [
+  { id: 'milestone', label: 'Pencapaian' },
+  { id: 'start-time', label: 'Waktu Mulai' },
+  { id: 'location-pill', label: 'Lokasi & Rute' },
   { id: 'ticket', label: 'Tiket Tanggal' },
   { id: 'route-side', label: 'Rute + Samping' },
   { id: 'route-receipt', label: 'Rute + Struk' },
@@ -60,6 +52,9 @@ const TEMPLATES: { id: ShareTemplateId; label: string; isNew?: boolean; opaque?:
   { id: 'map-poster', label: 'Poster Peta', opaque: true },
   { id: 'bottom-strip', label: 'Bar Bawah' },
 ];
+
+const FOCUSABLE_SELECTOR =
+  'button:not([disabled]), [href], input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])';
 
 function RouteOutlineSvg({
   coords,
@@ -620,26 +615,53 @@ export function RecapShareModal({
   const [statusMsg, setStatusMsg] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
   const toastTimerRef = useRef<number | null>(null);
+  const dialogRef = useRef<HTMLDivElement | null>(null);
+  const closeButtonRef = useRef<HTMLButtonElement | null>(null);
   const onCloseRef = useRef(onClose);
   onCloseRef.current = onClose;
 
   const isOpen = Boolean(session);
 
+  // Aksesibilitas dialog: fokus awal, Esc untuk menutup, focus trap, kunci scroll latar
   useEffect(() => {
     if (!isOpen) return;
+    const previouslyFocused = document.activeElement as HTMLElement | null;
     const prevOverflow = document.body.style.overflow;
     document.body.style.overflow = 'hidden';
+
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.key === 'Escape') {
         e.preventDefault();
         e.stopPropagation();
         onCloseRef.current();
+        return;
+      }
+      if (e.key !== 'Tab' || !dialogRef.current) return;
+      const focusables = Array.from(
+        dialogRef.current.querySelectorAll<HTMLElement>(FOCUSABLE_SELECTOR)
+      ).filter((el) => el.offsetParent !== null);
+      if (focusables.length === 0) {
+        e.preventDefault();
+        dialogRef.current.focus();
+        return;
+      }
+      const first = focusables[0];
+      const last = focusables[focusables.length - 1];
+      if (e.shiftKey && document.activeElement === first) {
+        e.preventDefault();
+        last.focus();
+      } else if (!e.shiftKey && document.activeElement === last) {
+        e.preventDefault();
+        first.focus();
       }
     };
     window.addEventListener('keydown', onKeyDown, true);
+    const focusTimer = window.setTimeout(() => closeButtonRef.current?.focus(), 40);
     return () => {
+      window.clearTimeout(focusTimer);
       window.removeEventListener('keydown', onKeyDown, true);
       document.body.style.overflow = prevOverflow;
+      previouslyFocused?.focus?.();
     };
   }, [isOpen]);
 
@@ -1050,107 +1072,136 @@ export function RecapShareModal({
   };
 
   return (
-    <AnimatePresence>
-      <motion.div
-        initial={{ opacity: 0 }}
-        animate={{ opacity: 1 }}
-        exit={{ opacity: 0 }}
-        transition={{ duration: 0.18 }}
-        role="dialog"
-        aria-modal="true"
-        aria-label="Galeri Template Rekap"
-        className="fixed inset-0 z-[60] bg-[#121212] text-white flex flex-col"
-      >
-        {/* Header X top-left ala Strava Share */}
-        <div className="pt-safe px-4 h-14 flex items-center justify-between shrink-0">
-          <button
-            type="button"
-            onClick={onClose}
-            aria-label="Tutup galeri rekap"
-            className="w-10 h-10 -ml-2 rounded-full flex items-center justify-center hover:bg-white/10 cursor-pointer"
-          >
-            <X className="w-6 h-6" />
-          </button>
-          <span className="text-xs font-bold text-slate-300">Pilih Style Rekap</span>
-          <span className="w-10" />
-        </div>
-
-        {/* Toast status */}
-        {statusMsg && (
-          <div className="absolute top-16 left-1/2 -translate-x-1/2 z-20 px-4 py-1.5 rounded-full bg-white text-slate-900 text-xs font-bold shadow-lg">
-            {statusMsg}
-          </div>
-        )}
-
-        {/* Grid 2 kolom template 9:16 ala screenshot 1002589151–1002589154 */}
-        <div
-          data-lenis-prevent
-          className="flex-1 overflow-y-auto px-3 pb-6 overscroll-contain"
+    <motion.div
+      ref={dialogRef}
+      tabIndex={-1}
+      initial={{ opacity: 0 }}
+      animate={{ opacity: 1 }}
+      transition={{ duration: 0.18 }}
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="recap-share-title"
+      className="fixed inset-0 z-[60] bg-[#121212] text-white flex flex-col focus:outline-none"
+    >
+      {/* Header ringkas */}
+      <div className="pt-safe px-4 h-14 flex items-center justify-between shrink-0">
+        <button
+          ref={closeButtonRef}
+          type="button"
+          onClick={onClose}
+          aria-label="Tutup rekap & bagikan"
+          className="w-10 h-10 -ml-2 rounded-full flex items-center justify-center hover:bg-white/10 cursor-pointer"
         >
-          <div className="max-w-lg mx-auto grid grid-cols-2 gap-3">
-            {TEMPLATES.map((tpl) => {
-              const active = selected === tpl.id;
-              return (
-                <button
-                  key={tpl.id}
-                  type="button"
-                  onClick={() => setSelected(tpl.id)}
-                  aria-pressed={active}
-                  style={tpl.opaque ? undefined : CHECKER_STYLE}
-                  className={`relative aspect-[9/15] rounded-2xl overflow-hidden flex items-center justify-center text-white transition cursor-pointer ${
-                    active ? 'ring-[3px] ring-white' : 'ring-1 ring-white/15 hover:ring-white/40'
-                  }`}
-                >
-                  {tpl.isNew && (
-                    <span className="absolute top-2.5 left-2.5 z-10 px-2 py-0.5 rounded bg-[#0a84ff] text-white text-[9px] font-black tracking-wide uppercase">
-                      BARU
-                    </span>
-                  )}
-                  {active && (
-                    <span className="absolute top-2.5 right-2.5 z-10 w-6 h-6 rounded-full bg-white text-slate-900 flex items-center justify-center shadow">
-                      <Check className="w-3.5 h-3.5 stroke-[3]" />
-                    </span>
-                  )}
-                  {renderCardContent(tpl.id)}
-                </button>
-              );
-            })}
-          </div>
-        </div>
+          <X className="w-6 h-6" aria-hidden="true" />
+        </button>
+        <h2 id="recap-share-title" className="text-sm font-bold text-slate-100">
+          Rekap &amp; Bagikan
+        </h2>
+        <span className="w-10" aria-hidden="true" />
+      </div>
 
-        {/* Bottom Circular Action Bar ala Strava */}
-        <div className="pb-safe bg-[#121212]/95 border-t border-white/10 px-4 py-3.5 shrink-0">
-          <div className="max-w-lg mx-auto grid grid-cols-5 gap-1.5 text-center">
-            <CircleAction
-              icon={<Link2 className="w-5 h-5" />}
-              label="Salin Teks"
-              onClick={handleCopyText}
-            />
-            <CircleAction
-              icon={<Download className="w-5 h-5" />}
-              label={saving ? 'Memuat' : 'Simpan PNG'}
-              onClick={handleDownloadPng}
-            />
-            <CircleAction
-              icon={<Share2 className="w-5 h-5" />}
-              label="Bagikan"
-              onClick={handleNativeShare}
-              primary
-            />
-            <CircleAction
-              icon={<Copy className="w-5 h-5" />}
-              label="Salin Foto"
-              onClick={handleCopyImage}
-            />
-            <CircleAction
-              icon={<Download className="w-5 h-5" />}
-              label="GPX"
-              onClick={handleExportGpx}
-            />
-          </div>
+      {/* Toast status */}
+      {statusMsg && (
+        <div
+          role="status"
+          aria-live="polite"
+          className="absolute top-16 left-1/2 -translate-x-1/2 z-20 px-4 py-1.5 rounded-full bg-white text-slate-900 text-xs font-bold shadow-lg pointer-events-none"
+        >
+          {statusMsg}
         </div>
-      </motion.div>
-    </AnimatePresence>
+      )}
+
+      {/* Grid 2 kolom gaya rekap 9:15 */}
+      <div
+        data-lenis-prevent
+        className="flex-1 overflow-y-auto px-3 pb-6 overscroll-contain"
+      >
+        <p className="max-w-lg mx-auto text-center text-[11px] text-slate-400 pb-3">
+          Pilih satu gaya, lalu simpan atau bagikan.
+        </p>
+        <div
+          role="group"
+          aria-label="Pilih gaya rekap"
+          className="max-w-lg mx-auto grid grid-cols-2 gap-3"
+        >
+          {TEMPLATES.map((tpl) => {
+            const active = selected === tpl.id;
+            return (
+              <button
+                key={tpl.id}
+                type="button"
+                onClick={() => setSelected(tpl.id)}
+                aria-pressed={active}
+                aria-label={`Gaya ${tpl.label}`}
+                className={`relative aspect-[9/15] rounded-2xl overflow-hidden flex items-center justify-center text-white transition cursor-pointer ${
+                  tpl.opaque ? 'bg-[#11151c]' : 'bg-[#1a1f29]'
+                } ${
+                  active ? 'ring-[3px] ring-white' : 'ring-1 ring-white/15 hover:ring-white/40'
+                }`}
+              >
+                {active && (
+                  <span
+                    aria-hidden="true"
+                    className="absolute top-2.5 right-2.5 z-10 w-6 h-6 rounded-full bg-white text-slate-900 flex items-center justify-center shadow"
+                  >
+                    <Check className="w-3.5 h-3.5 stroke-[3]" />
+                  </span>
+                )}
+                <div
+                  aria-hidden="true"
+                  className="w-full h-full flex items-center justify-center pointer-events-none"
+                >
+                  {renderCardContent(tpl.id)}
+                </div>
+              </button>
+            );
+          })}
+        </div>
+      </div>
+
+      {/* Bar aksi bawah */}
+      <div className="pb-safe bg-[#121212]/95 border-t border-white/10 px-4 py-3.5 shrink-0">
+        <div
+          role="group"
+          aria-label="Aksi rekap"
+          className="max-w-lg mx-auto grid grid-cols-5 gap-1.5 text-center"
+        >
+          <CircleAction
+            icon={<Link2 className="w-5 h-5" aria-hidden="true" />}
+            label="Salin Teks"
+            onClick={handleCopyText}
+            disabled={saving}
+          />
+          <CircleAction
+            icon={<Download className="w-5 h-5" aria-hidden="true" />}
+            label={saving ? 'Menyimpan...' : 'Simpan PNG'}
+            onClick={handleDownloadPng}
+            busy={saving}
+            disabled={saving}
+          />
+          <CircleAction
+            icon={<Share2 className="w-5 h-5" aria-hidden="true" />}
+            label="Bagikan"
+            onClick={handleNativeShare}
+            busy={saving}
+            disabled={saving}
+            primary
+          />
+          <CircleAction
+            icon={<Copy className="w-5 h-5" aria-hidden="true" />}
+            label="Salin Gambar"
+            onClick={handleCopyImage}
+            disabled={saving}
+          />
+          <CircleAction
+            icon={<Download className="w-5 h-5" aria-hidden="true" />}
+            label="Unduh GPX"
+            onClick={handleExportGpx}
+            disabled={saving}
+          />
+        </div>
+      </div>
+    </motion.div>
   );
 }
 
@@ -1159,20 +1210,26 @@ function CircleAction({
   label,
   onClick,
   primary = false,
+  disabled = false,
+  busy = false,
 }: {
   icon: React.ReactNode;
   label: string;
   onClick: () => void;
   primary?: boolean;
+  disabled?: boolean;
+  busy?: boolean;
 }) {
   return (
     <button
       type="button"
       onClick={onClick}
-      className="flex flex-col items-center gap-1.5 cursor-pointer group"
+      disabled={disabled}
+      aria-busy={busy || undefined}
+      className="flex flex-col items-center gap-1.5 cursor-pointer group disabled:opacity-50 disabled:cursor-not-allowed"
     >
       <span
-        className={`w-12 h-12 rounded-full flex items-center justify-center transition group-active:scale-95 ${
+        className={`w-12 h-12 rounded-full flex items-center justify-center transition group-active:scale-95 motion-reduce:transition-none motion-reduce:group-active:scale-100 ${
           primary
             ? 'bg-[#0a84ff] text-white'
             : 'bg-white/12 text-white group-hover:bg-white/20'

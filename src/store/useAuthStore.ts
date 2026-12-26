@@ -38,6 +38,49 @@ function createDefaultProfile(
   };
 }
 
+type RemoteProfileRow = {
+  display_name?: string | null;
+  goal?: UserProfile['goal'] | null;
+  level?: UserProfile['level'] | null;
+  height_cm?: number | string | null;
+  weight_kg?: number | string | null;
+  birth_year?: number | string | null;
+  gender?: UserProfile['gender'] | null;
+  weekly_target_km?: number | string | null;
+  days_per_week?: number | string | null;
+  alley_mode?: UserProfile['alleyMode'] | null;
+  gps_max_accuracy_m?: number | string | null;
+  checkpoint_radius_m?: number | string | null;
+  voice_enabled?: boolean | null;
+  vibration_enabled?: boolean | null;
+  auto_pause?: boolean | null;
+};
+
+function mergeRemoteProfile(
+  local: UserProfile,
+  remote: RemoteProfileRow | null
+): UserProfile {
+  if (!remote) return local;
+  return {
+    ...local,
+    displayName: remote.display_name || local.displayName,
+    goal: remote.goal || local.goal,
+    level: remote.level || local.level,
+    heightCm: Number(remote.height_cm ?? local.heightCm),
+    weightKg: Number(remote.weight_kg ?? local.weightKg),
+    birthYear: remote.birth_year ? Number(remote.birth_year) : null,
+    gender: remote.gender || local.gender,
+    weeklyTargetKm: Number(remote.weekly_target_km ?? local.weeklyTargetKm),
+    daysPerWeek: Number(remote.days_per_week ?? local.daysPerWeek),
+    alleyMode: remote.alley_mode || local.alleyMode,
+    gpsMaxAccuracyM: Number(remote.gps_max_accuracy_m ?? local.gpsMaxAccuracyM),
+    checkpointRadiusM: Number(remote.checkpoint_radius_m ?? local.checkpointRadiusM),
+    voiceEnabled: Boolean(remote.voice_enabled ?? local.voiceEnabled),
+    vibrationEnabled: Boolean(remote.vibration_enabled ?? local.vibrationEnabled),
+    autoPause: Boolean(remote.auto_pause ?? local.autoPause),
+  };
+}
+
 function applyThemeClass(theme: 'light' | 'dark') {
   if (typeof document === 'undefined') return;
   document.documentElement.classList.toggle('dark', theme === 'dark');
@@ -51,6 +94,7 @@ interface AuthState {
   initAuth: () => Promise<void>;
   signInLocalDemo: (displayName?: string) => Promise<void>;
   signInEmail: (email: string, password: string) => Promise<void>;
+  signInGoogle: () => Promise<void>;
   signUpEmail: (email: string, password: string, displayName: string) => Promise<void>;
   signOut: () => Promise<void>;
   updateProfile: (patch: Partial<UserProfile>) => Promise<void>;
@@ -77,31 +121,19 @@ export const useAuthStore = create<AuthState>((set, get) => ({
               .select('*')
               .eq('id', sbUser.id)
               .maybeSingle();
+            const remote = (remoteProfile ?? null) as RemoteProfileRow | null;
             localProfile = createDefaultProfile(
               sbUser.id,
               sbUser.email || '',
-              remoteProfile?.display_name ||
+              remote?.display_name ||
                 (sbUser.user_metadata?.display_name as string) ||
+                (sbUser.user_metadata?.full_name as string) ||
+                (sbUser.user_metadata?.name as string) ||
                 sbUser.email?.split('@')[0] ||
                 'Pelari',
               false
             );
-            if (remoteProfile) {
-              localProfile.goal = remoteProfile.goal || localProfile.goal;
-              localProfile.level = remoteProfile.level || localProfile.level;
-              localProfile.heightCm = Number(remoteProfile.height_cm ?? 170);
-              localProfile.weightKg = Number(remoteProfile.weight_kg ?? 65);
-              localProfile.birthYear = remoteProfile.birth_year ? Number(remoteProfile.birth_year) : null;
-              localProfile.gender = remoteProfile.gender || 'unspecified';
-              localProfile.weeklyTargetKm = Number(remoteProfile.weekly_target_km ?? 15);
-              localProfile.daysPerWeek = Number(remoteProfile.days_per_week ?? 3);
-              localProfile.alleyMode = remoteProfile.alley_mode || 'prefer_alleys';
-              localProfile.gpsMaxAccuracyM = Number(remoteProfile.gps_max_accuracy_m ?? 25);
-              localProfile.checkpointRadiusM = Number(remoteProfile.checkpoint_radius_m ?? 20);
-              localProfile.voiceEnabled = Boolean(remoteProfile.voice_enabled ?? true);
-              localProfile.vibrationEnabled = Boolean(remoteProfile.vibration_enabled ?? true);
-              localProfile.autoPause = Boolean(remoteProfile.auto_pause ?? true);
-            }
+            localProfile = mergeRemoteProfile(localProfile, remote);
             await db.profiles.put(localProfile);
           }
           applyThemeClass(localProfile.theme);
@@ -166,16 +198,25 @@ export const useAuthStore = create<AuthState>((set, get) => ({
       if (error || !data.user) {
         throw new Error(error?.message || 'Email atau password salah.');
       }
+      const { data: remoteProfile } = await supabase
+        .from('profiles')
+        .select('*')
+        .eq('id', data.user.id)
+        .maybeSingle();
+      const remote = (remoteProfile ?? null) as RemoteProfileRow | null;
       let profile = await db.profiles.get(data.user.id);
       if (!profile) {
         profile = createDefaultProfile(
           data.user.id,
           data.user.email || email,
-          (data.user.user_metadata?.display_name as string) || email.split('@')[0],
+          remote?.display_name ||
+            (data.user.user_metadata?.display_name as string) ||
+            email.split('@')[0],
           false
         );
-        await db.profiles.put(profile);
       }
+      profile = mergeRemoteProfile(profile, remote);
+      await db.profiles.put(profile);
       localStorage.setItem(SESSION_KEY, data.user.id);
       applyThemeClass(profile.theme);
       set({ user: profile, loading: false });
@@ -183,6 +224,32 @@ export const useAuthStore = create<AuthState>((set, get) => ({
       set({
         loading: false,
         error: e instanceof Error ? e.message : 'Gagal login.',
+      });
+    }
+  },
+
+  signInGoogle: async () => {
+    if (!isSupabaseConfigured || !supabase) {
+      set({
+        error: 'Supabase belum dikonfigurasi (.env kosong). Gunakan Mode Lokal untuk langsung memakai aplikasi.',
+      });
+      return;
+    }
+    set({ loading: true, error: null });
+    try {
+      const { error } = await supabase.auth.signInWithOAuth({
+        provider: 'google',
+        options: {
+          redirectTo: window.location.origin,
+          queryParams: { prompt: 'select_account' },
+        },
+      });
+      if (error) throw new Error(error.message);
+      // Browser diarahkan ke Google; halaman akan dimuat ulang saat kembali.
+    } catch (e) {
+      set({
+        loading: false,
+        error: e instanceof Error ? e.message : 'Gagal masuk dengan Google.',
       });
     }
   },

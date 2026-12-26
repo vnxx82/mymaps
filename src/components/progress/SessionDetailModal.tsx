@@ -85,6 +85,8 @@ export function SessionDetailModal({
     loadRecapTemplatePreference()
   );
   const [shareOpen, setShareOpen] = useState(false);
+  const shareOpenRef = useRef(shareOpen);
+  shareOpenRef.current = shareOpen;
   const template = getRecapTemplate(templateId);
   const handleSelectTemplate = (id: RecapTemplateId) => {
     setTemplateId(id);
@@ -230,6 +232,8 @@ export function SessionDetailModal({
     document.body.style.overflow = 'hidden';
 
     const handleKeyDown = (e: KeyboardEvent) => {
+      // Saat galeri rekap terbuka di atas modal ini, serahkan fokus & Esc ke galeri.
+      if (shareOpenRef.current) return;
       if (e.key === 'Escape') {
         e.preventDefault();
         onCloseRef.current();
@@ -487,10 +491,17 @@ export function SessionDetailModal({
                           paceLabel: formatPace(sp.paceSecPerKm),
                         }))}
                       >
-                        <XAxis dataKey="label" tick={{ fontSize: 11 }} />
+                        <XAxis
+                          dataKey="label"
+                          tick={{ fontSize: 11, fill: 'var(--text-muted)' }}
+                          axisLine={false}
+                          tickLine={false}
+                        />
                         <YAxis
-                          tick={{ fontSize: 11 }}
+                          tick={{ fontSize: 11, fill: 'var(--text-muted)' }}
                           width={42}
+                          axisLine={false}
+                          tickLine={false}
                           tickFormatter={(v) => formatPaceTickFromMin(Number(v))}
                         />
                         <Tooltip
@@ -498,19 +509,22 @@ export function SessionDetailModal({
                             `${item?.payload?.paceLabel ?? '-'} /km`,
                             'Pace',
                           ]}
+                          cursor={{ fill: 'var(--bg-subtle)' }}
                           contentStyle={{
                             borderRadius: '10px',
                             border: '1px solid var(--border-color)',
                             backgroundColor: 'var(--bg-card)',
                             fontSize: '12px',
                           }}
+                          labelStyle={{ color: 'var(--text-muted)' }}
+                          itemStyle={{ color: 'var(--text-primary)' }}
                         />
                         <Bar dataKey="paceMin" fill="var(--color-accent)" radius={[6, 6, 0, 0]} />
                       </BarChart>
                     </ResponsiveContainer>
                   </div>
                   {/* Bar horizontal "Pemisahan KM" ala template berbagi Strava */}
-                  <div className="mt-3 rounded-xl bg-hero-flat text-white p-4 space-y-2.5">
+                  <div className="mt-3 rounded-xl bg-hero-flat text-white p-3.5 space-y-2.5">
                     <div className="flex items-center justify-between">
                       <span className="text-xs font-extrabold tracking-tight">Pemisahan KM</span>
                       <span className="text-[10px] font-mono text-slate-400">MYMAPS</span>
@@ -614,10 +628,12 @@ export function SessionDetailModal({
                         Kelelahan: {session.rpeRating}/5 ({RPE_SCALE_LABELS[session.rpeRating] || ''})
                       </span>
                     )}
-                    <span className="px-2.5 py-1 rounded-full bg-card border border-hairline text-ink font-medium inline-flex items-center gap-1">
-                      <CaloriesIcon className="w-3 h-3" />
-                      {session.caloriesEst} kkal
-                    </span>
+                    {session.splits.length === 0 && (
+                      <span className="px-2.5 py-1 rounded-full bg-card border border-hairline text-ink font-medium inline-flex items-center gap-1">
+                        <CaloriesIcon className="w-3 h-3" />
+                        {session.caloriesEst} kkal
+                      </span>
+                    )}
                   </div>
                   <p className="text-sm text-ink">
                     {session.notes || 'Tidak ada catatan tambahan untuk sesi ini.'}
@@ -632,8 +648,8 @@ export function SessionDetailModal({
                   onClick={() => setShareOpen(true)}
                   className="btn-press flex-1 inline-flex items-center justify-center gap-1.5 px-4 py-2.5 rounded-full bg-accent text-white text-xs font-bold cursor-pointer"
                 >
-                  <Share2 className="w-4 h-4" />
-                  Bagikan / Style Rekap
+                  <Share2 className="w-4 h-4" aria-hidden="true" />
+                  Bagikan Rekap
                 </button>
                 {session.track.length >= 2 && (
                   <button

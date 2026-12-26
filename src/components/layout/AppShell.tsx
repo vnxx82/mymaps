@@ -72,18 +72,26 @@ export function AppShell({ children, hideHeader = false, hideBottomNav = false }
   return (
     <div className="min-h-screen flex flex-col bg-canvas text-ink">
       {!hideHeader && (
-        <header className="sticky top-0 z-30 pt-safe border-b border-hairline bg-card/95 backdrop-blur-md">
+        <header className="sticky top-0 z-30 pt-safe border-b border-hairline bg-card">
           <div className="max-w-3xl mx-auto px-4 h-14 flex items-center justify-between gap-2">
             {/* Brand wordmark bersih ala Strava */}
             <button
               onClick={() => navigate('/')}
+              aria-label="MyMaps — ke beranda"
               className="flex items-center gap-2 cursor-pointer btn-press rounded-lg"
             >
-              <span className="font-black tracking-tight text-xl text-ink">
+              <img
+                src="/icons/icon.svg"
+                alt=""
+                width={28}
+                height={28}
+                className="w-7 h-7 rounded-full ring-1 ring-black/10 dark:ring-white/25"
+              />
+              <span className="font-black tracking-tight text-xl text-ink" aria-hidden="true">
                 My<span className="text-accent">Maps</span>
               </span>
               {trackingStatus === 'recording' && !isRecordingRoute && (
-                <span className="px-2 py-0.5 rounded-full bg-accent text-white text-[10px] font-bold flex items-center gap-1 animate-pulse">
+                <span className="px-2 py-0.5 rounded-full bg-accent text-white text-[10px] font-bold flex items-center gap-1 motion-safe:animate-pulse">
                   <span className="w-1.5 h-1.5 rounded-full bg-white" />
                   LIVE
                 </span>
@@ -100,7 +108,7 @@ export function AppShell({ children, hideHeader = false, hideBottomNav = false }
                     ? 'Mode Lokal (tersimpan di perangkat)'
                     : 'Terhubung ke Supabase'
                 }
-                className={`hidden sm:inline-flex items-center gap-1 px-2 py-1 mr-1 rounded-full text-[11px] font-medium border ${
+                className={`${!online ? 'inline-flex' : 'hidden sm:inline-flex'} items-center gap-1 px-2 py-1 mr-1 rounded-full text-[11px] font-medium border ${
                   !online
                     ? 'bg-amber-50 text-amber-800 border-amber-200 dark:bg-amber-950/50 dark:text-amber-300 dark:border-amber-800'
                     : user?.isLocalDemo || !isSupabaseConfigured
@@ -131,6 +139,7 @@ export function AppShell({ children, hideHeader = false, hideBottomNav = false }
                   type="button"
                   onClick={() => setQuickAddOpen((v) => !v)}
                   aria-label="Menu tambah cepat"
+                  aria-haspopup="menu"
                   aria-expanded={quickAddOpen}
                   title="Tambah cepat"
                   className="btn-press w-9 h-9 rounded-full flex items-center justify-center text-ink hover:bg-subtle cursor-pointer"
@@ -220,7 +229,7 @@ export function AppShell({ children, hideHeader = false, hideBottomNav = false }
       {!hideBottomNav && (
         <nav
           aria-label="Navigasi utama"
-          className="fixed bottom-0 inset-x-0 z-40 pb-safe bg-card/98 backdrop-blur-md border-t border-hairline"
+          className="fixed bottom-0 inset-x-0 z-40 pb-safe bg-card border-t border-hairline"
         >
           <div className="max-w-3xl mx-auto px-2 h-16 grid grid-cols-5 items-center">
             <NavTab to="/" icon={<Home className="w-5 h-5" strokeWidth={1.9} />} label="Home" />
