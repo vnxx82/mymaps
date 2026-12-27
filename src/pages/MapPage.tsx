@@ -470,6 +470,7 @@ export function MapPage() {
             (userPos ? [userPos.lng, userPos.lat] : savedCenter || [106.8295, -6.1975])
           }
           styleKey={localMapStyle}
+          mapStyleKey={localMapStyle}
           routeCoordinates={mapStore.coordinates}
           waypoints={mapStore.waypoints}
           checkpoints={mapStore.checkpoints}
@@ -685,7 +686,7 @@ export function MapPage() {
                 </div>
               )}
 
-              {/* Baris link ringkas + toggle Opsi Lanjutan */}
+              {/* Baris link ringkas */}
               <div className="flex items-center justify-between text-[11px] px-1">
                 <div className="flex items-center gap-3 text-muted font-semibold">
                   <button
@@ -720,61 +721,48 @@ export function MapPage() {
                   </button>
                 </div>
 
-                <button
-                  type="button"
-                  onClick={() => setShowAdvanced((v) => !v)}
-                  className="inline-flex items-center gap-1 font-semibold text-accent-safe cursor-pointer"
-                >
-                  <SlidersHorizontal className="w-3 h-3" />
-                  Opsi jalur
-                </button>
+                <div className="flex gap-1.5">
+                  <button
+                    type="button"
+                    onClick={() => mapStore.setMeta({ segmentMode: 'snap', tapMode: 'waypoint' })}
+                    className={`px-2.5 py-1 rounded-full text-[11px] font-semibold border cursor-pointer ${
+                      mapStore.segmentMode === 'snap'
+                        ? 'bg-accent-soft border-accent text-accent-safe'
+                        : 'border-hairline text-muted'
+                    }`}
+                  >
+                    Ikuti Jalan/Gang
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => mapStore.setMeta({ segmentMode: 'manual', tapMode: 'waypoint' })}
+                    className={`px-2.5 py-1 rounded-full text-[11px] font-semibold border cursor-pointer ${
+                      mapStore.segmentMode === 'manual'
+                        ? 'bg-ink/10 border-ink/30 text-ink'
+                        : 'border-hairline text-muted'
+                    }`}
+                  >
+                    Garis Manual
+                  </button>
+                </div>
               </div>
 
-              {/* Opsi Lanjutan (tersembunyi agar tampilan utama tetap lega) */}
-              {showAdvanced && (
-                <div className="p-3 rounded-2xl bg-subtle border border-hairline space-y-2.5 text-xs">
-                  <div className="grid grid-cols-2 gap-1.5">
+              {mapStore.segmentMode === 'snap' && (
+                <div className="flex flex-wrap gap-1.5">
+                  {ALLEY_KEYS.map((key) => (
                     <button
+                      key={key}
                       type="button"
-                      onClick={() => mapStore.setMeta({ segmentMode: 'snap', tapMode: 'waypoint' })}
-                      className={`py-1.5 rounded-xl font-semibold border cursor-pointer ${
-                        mapStore.segmentMode === 'snap'
-                          ? 'bg-accent text-white border-accent'
-                          : 'bg-card border-hairline text-muted'
+                      onClick={() => mapStore.setAlleyMode(key)}
+                      className={`px-2.5 py-1 rounded-full text-[11px] font-semibold border cursor-pointer ${
+                        mapStore.alleyMode === key
+                          ? 'bg-accent-soft border-accent text-accent-safe'
+                          : 'border-hairline text-muted'
                       }`}
                     >
-                      Ikuti Jalan/Gang
+                      {ALLEY_MODE_INFO[key].label}
                     </button>
-                    <button
-                      type="button"
-                      onClick={() => mapStore.setMeta({ segmentMode: 'manual', tapMode: 'waypoint' })}
-                      className={`py-1.5 rounded-xl font-semibold border cursor-pointer ${
-                        mapStore.segmentMode === 'manual'
-                          ? 'bg-slate-900 text-white border-slate-900 dark:bg-slate-100 dark:text-slate-900'
-                          : 'bg-card border-hairline text-muted'
-                      }`}
-                    >
-                      Garis Manual
-                    </button>
-                  </div>
-                  {mapStore.segmentMode === 'snap' && (
-                    <div className="grid grid-cols-3 gap-1.5">
-                      {ALLEY_KEYS.map((key) => (
-                        <button
-                          key={key}
-                          type="button"
-                          onClick={() => mapStore.setAlleyMode(key)}
-                          className={`py-1.5 rounded-lg text-[11px] font-semibold border cursor-pointer ${
-                            mapStore.alleyMode === key
-                              ? 'is-selected-soft'
-                              : 'bg-card border-hairline text-muted'
-                          }`}
-                        >
-                          {ALLEY_MODE_INFO[key].label}
-                        </button>
-                      ))}
-                    </div>
-                  )}
+                  ))}
                 </div>
               )}
 

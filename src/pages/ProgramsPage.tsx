@@ -608,7 +608,7 @@ export function ProgramsPage() {
             />
           </div>
 
-          <div className="space-y-2.5 pt-1">
+                      <div className="space-y-2.5 pt-1">
             <div className="flex items-center justify-between">
               <h2 className="text-xs font-bold uppercase tracking-wider text-muted">
                 Jadwal ({bDays.length} Sesi)
@@ -632,7 +632,7 @@ export function ProgramsPage() {
             {bDays.map((day, idx) => (
               <div
                 key={day.id}
-                className="p-3.5 rounded-xl bg-subtle border border-hairline space-y-3"
+                className="p-3.5 rounded-xl bg-subtle border border-hairline space-y-2.5"
               >
                 <div className="flex items-center gap-2">
                   <span className="text-[10px] font-mono text-muted w-4 text-center shrink-0">
@@ -660,41 +660,24 @@ export function ProgramsPage() {
                   </button>
                 </div>
 
-                <div
-                  className={`grid gap-2 text-xs ${
-                    bWeeks > 1 ? 'grid-cols-3' : 'grid-cols-2'
-                  }`}
-                >
-                  {bWeeks > 1 && (
-                    <select
-                      aria-label="Minggu sesi"
-                      value={day.weekNumber}
-                      onChange={(e) =>
-                        setBDays((prev) =>
-                          prev.map((d) =>
-                            d.id === day.id ? { ...d, weekNumber: Number(e.target.value) } : d
-                          )
-                        )
-                      }
-                      className="w-full px-2 py-2 rounded-lg bg-card border border-hairline"
-                    >
-                      {Array.from({ length: bWeeks }, (_, i) => i + 1).map((w) => (
-                        <option key={w} value={w}>
-                          Mgg {w}
-                        </option>
-                      ))}
-                    </select>
-                  )}
+                <div className="grid gap-2 text-xs">
                   <select
-                    aria-label="Hari sesi"
-                    value={day.dayOfWeek}
-                    onChange={(e) =>
+                    aria-label="Hari dan jenis latihan"
+                    value={`${day.dayOfWeek}|${day.workoutType}`}
+                    onChange={(e) => {
+                      const [dow, type] = e.target.value.split('|');
                       setBDays((prev) =>
                         prev.map((d) =>
-                          d.id === day.id ? { ...d, dayOfWeek: Number(e.target.value) } : d
+                          d.id === day.id
+                            ? {
+                                ...d,
+                                dayOfWeek: Number(dow),
+                                workoutType: type as WorkoutType,
+                              }
+                            : d
                         )
-                      )
-                    }
+                      );
+                    }}
                     className="w-full px-2 py-2 rounded-lg bg-card border border-hairline"
                   >
                     {[1, 2, 3, 4, 5, 6, 7].map((dw) => (
@@ -773,35 +756,6 @@ export function ProgramsPage() {
                   </label>
                 </div>
 
-                {routes.length > 0 && (
-                  <select
-                    aria-label="Tautkan rute dari Peta"
-                    value={day.linkedRouteId || ''}
-                    onChange={(e) => {
-                      const rid = e.target.value;
-                      const found = routes.find((r) => r.id === rid);
-                      setBDays((prev) =>
-                        prev.map((d) =>
-                          d.id === day.id
-                            ? {
-                                ...d,
-                                linkedRouteId: rid || null,
-                                targetDistanceM: found ? found.totalDistanceM : d.targetDistanceM,
-                              }
-                            : d
-                        )
-                      );
-                    }}
-                    className="w-full px-2.5 py-2 rounded-lg bg-card border border-hairline text-xs"
-                  >
-                    <option value="">Tanpa rute (bebas)</option>
-                    {routes.map((r) => (
-                      <option key={r.id} value={r.id}>
-                        {r.title} ({formatDistance(r.totalDistanceM)} • {r.checkpoints.length} CP)
-                      </option>
-                    ))}
-                  </select>
-                )}
               </div>
             ))}
           </div>

@@ -84,6 +84,7 @@ export function AuthPage() {
   const passwordScore = Number(passwordLongEnough) + Number(passwordHasDigits);
   const [localName, setLocalName] = useState('');
   const [showLocal, setShowLocal] = useState(false);
+  const [showPassword, setShowPassword] = useState(false);
 
   const switchMode = (next: AuthMode) => {
     clearError();
@@ -178,9 +179,7 @@ export function AuthPage() {
               </div>
             ))}
           </dl>
-          <p className="pt-4 text-xs text-slate-400">
-            Dirancang ringan untuk pemakaian pribadi.
-          </p>
+          
         </motion.div>
       </aside>
 
@@ -191,17 +190,17 @@ export function AuthPage() {
           <motion.header
             {...REVEAL}
             transition={{ duration: 0.4, ease: EASE }}
-            className="mb-9 space-y-2 lg:hidden"
+            className="mb-9 flex flex-col items-center space-y-2 lg:hidden"
           >
             <img
               src="/icons/icon.svg"
               alt=""
-              width={56}
-              height={56}
+              width={64}
+              height={64}
               className="h-14 w-14 rounded-full ring-1 ring-black/10 dark:ring-white/20"
             />
             <h1 className="pt-2 text-2xl font-extrabold tracking-tight text-ink">MyMaps</h1>
-            <p className="text-sm leading-relaxed text-muted">
+            <p className="text-sm leading-relaxed text-muted text-center">
               Program latihan dan alat ukur rute lari sampai ke gang sempit.
             </p>
           </motion.header>
@@ -295,17 +294,38 @@ export function AuthPage() {
                 <label htmlFor="auth-password" className="block text-xs font-semibold text-ink">
                   Password
                 </label>
-                <input
-                  id="auth-password"
-                  type="password"
-                  required
-                  minLength={6}
-                  autoComplete={mode === 'login' ? 'current-password' : 'new-password'}
-                  value={password}
-                  onChange={(e) => setPassword(e.target.value)}
-                  placeholder={mode === 'login' ? 'Password kamu' : 'Buat password'}
-                  className={INPUT_CLASS}
-                />
+                <div className="relative">
+                  <input
+                    id="auth-password"
+                    type={showPassword ? 'text' : 'password'}
+                    required
+                    minLength={6}
+                    autoComplete={mode === 'login' ? 'current-password' : 'new-password'}
+                    value={password}
+                    onChange={(e) => setPassword(e.target.value)}
+                    placeholder={mode === 'login' ? 'Password kamu' : 'Buat password'}
+                    className={`${INPUT_CLASS} pr-10`}
+                  />
+                  <button
+                    type="button"
+                    aria-label={showPassword ? 'Sembunyikan password' : 'Tampilkan password'}
+                    onClick={() => setShowPassword((v) => !v)}
+                    className="absolute right-2.5 top-1/2 -translate-y-1/2 p-1 text-muted hover:text-ink cursor-pointer"
+                  >
+                    {showPassword ? (
+                      <svg viewBox="0 0 24 24" className="h-4 w-4" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                        <path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.37 18.37 0 0 1 3.86-1.86" />
+                        <path d="M9.9 4.24A9.25 9.25 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.2 2.84" />
+                        <path d="M14.12 14.12a3 3 0 1 1-4.24-4.24" />
+                      </svg>
+                    ) : (
+                      <svg viewBox="0 0 24 24" className="h-4 w-4" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                        <path d="M2 12s3-7 10-7 10 7 10 7-3 7-10 7-10-7-10-7Z" />
+                        <circle cx="12" cy="12" r="3" />
+                      </svg>
+                    )}
+                  </button>
+                </div>
 
                 {mode === 'signup' && (
                   <div className="space-y-2 pt-1">
@@ -489,13 +509,7 @@ export function AuthPage() {
             </div>
           </motion.section>
 
-          <motion.p
-            {...REVEAL}
-            transition={{ duration: 0.4, ease: EASE, delay: 0.14 }}
-            className="mt-9 text-xs leading-relaxed text-muted lg:hidden"
-          >
-            Dirancang ringan untuk pemakaian pribadi.
-          </motion.p>
+
         </div>
       </main>
     </div>

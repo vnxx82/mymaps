@@ -34,6 +34,7 @@ interface MapCanvasProps {
   fitBoundsTrigger?: number;
   flyToTarget?: { lat: number; lng: number; zoom?: number; seq: number } | null;
   className?: string;
+  mapStyleKey?: MapStyleKey;
 }
 
 function makeCheckpointColor(category: Checkpoint['category'], passed: boolean): string {
@@ -74,6 +75,7 @@ export function MapCanvas({
   fitBoundsTrigger = 0,
   flyToTarget = null,
   className = 'w-full h-full',
+  mapStyleKey,
 }: MapCanvasProps) {
   const containerRef = useRef<HTMLDivElement | null>(null);
   const mapRef = useRef<MapLibreMap | null>(null);
@@ -124,7 +126,7 @@ export function MapCanvas({
         type: 'line',
         source: 'track-source',
         layout: { 'line-join': 'round', 'line-cap': 'round' },
-        paint: { 'line-color': '#0a84ff', 'line-width': 5.5, 'line-opacity': 0.95 },
+        paint: { 'line-color': '#ffd166', 'line-width': 5.5, 'line-opacity': 0.95 },
       });
     }
   };
@@ -285,6 +287,10 @@ export function MapCanvas({
           const ll = marker.getLngLat();
           onCpDragEndRef.current?.(cp.id, ll.lat, ll.lng);
         });
+      }
+      if (mapStyleKey === 'dark') {
+        el.style.boxShadow = '0 0 0 2px rgba(255,255,255,0.92), 0 2px 8px rgba(0,0,0,0.75)';
+        el.style.borderRadius = '50%';
       }
       markersRef.current.push(marker);
     });

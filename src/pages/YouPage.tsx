@@ -23,7 +23,12 @@ import {
   Trash2,
   Upload,
   X,
+  Navigation,
+  Volume2,
+  HeartPulse,
+  Pause,
 } from 'lucide-react';
+import type { ReactNode } from 'react';
 import {
   CaloriesIcon,
   DistanceIcon,
@@ -120,7 +125,7 @@ export function YouPage() {
   const trackingStatus = useTrackingStore((s) => s.status);
   const resetTrackingSession = useTrackingStore((s) => s.resetSession);
 
-  const [subTab, setSubTab] = useState<'progress' | 'activities' | 'more'>(
+  const [subTab, setSubTab] = useState<'progress' | 'activities' | 'settings'>(
     searchParams.get('manual') === '1' ? 'activities' : 'progress'
   );
   const [sportFilter, setSportFilter] = useState<'all' | 'run' | 'walk'>('all');
@@ -294,7 +299,7 @@ export function YouPage() {
   );
 
   const handleOpenEditProfile = () => {
-    setSubTab('more');
+    setSubTab('settings');
     window.setTimeout(() => {
       profileFormRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
     }, 80);
@@ -493,7 +498,7 @@ export function YouPage() {
           [
             ['progress', 'Kemajuan', ClipboardList],
             ['activities', 'Aktivitas', Activity],
-            ['more', 'Lainnya', Menu],
+            ['settings', 'Pengaturan', Settings],
           ] as const
         ).map(([key, label, Icon]) => {
           const active = subTab === key;
@@ -825,283 +830,323 @@ export function YouPage() {
         </div>
       )}
 
-      {/* ===== TAB 3: LAINNYA (Menu vertikal rapi ala Strava) ===== */}
-      {subTab === 'more' && (
-        <div className="px-4 pt-4 space-y-3">
-          {/* Menu cepat */}
-          <div className="surface-card rounded-2xl divide-y divide-hairline">
-            <MenuRow
-              icon={<ClipboardList className="w-5 h-5" />}
-              title="Statistik"
-              subtitle={`Tahun ini: ${formatDistance(yearly.totalDistanceM)}`}
-              onClick={() => setSubTab('progress')}
-            />
-            <MenuRow
-              icon={<MapFoldIcon className="w-5 h-5" />}
-              title="Rute Tersimpan"
-              subtitle={`${routes.length} rute di peta`}
-              onClick={() => navigate('/map')}
-            />
-            <MenuRow
-              icon={<StopwatchIcon className="w-5 h-5" />}
-              title="Program Latihan"
-              subtitle="Lihat & buat jadwal latihan"
-              onClick={() => navigate('/programs')}
-            />
-            {hasDemoData && (
-              <MenuRow
-                icon={<Trash2 className="w-5 h-5 text-amber-600" />}
-                title="Hapus Data Contoh"
-                subtitle="Bersihkan rute & sesi pratinjau"
-                onClick={async () => {
-                  if (
-                    user &&
-                    confirm('Hapus semua rute & sesi contoh? Data buatanmu sendiri tidak akan terhapus.')
-                  ) {
-                    await clearDemoData(user.id);
-                    showToast('Data contoh dihapus');
-                  }
-                }}
-              />
-            )}
-          </div>
-
+      {/* Modal Catat Manual */}
+      {/* ===== TAB 5: PENGATURAN ===== */}
+      {subTab === 'settings' && (
+        <div className="px-4 pt-4 space-y-4">
           {/* Data Pribadi */}
-          <form
-            ref={profileFormRef}
-            onSubmit={handleSaveProfile}
-            noValidate
-            className="surface-card rounded-2xl p-4 space-y-4"
-          >
-            <div className="flex flex-wrap items-baseline justify-between gap-2">
-              <h2 className="text-sm font-extrabold">Data Pribadi</h2>
-              <span className="text-[11px] text-muted">
+          <section className="surface-card rounded-2xl divide-y divide-hairline">
+            <div className="px-4 py-3">
+              <h2 className="text-sm font-extrabold text-ink">Data Pribadi</h2>
+              <p className="text-[11px] text-muted mt-0.5">
                 Berat badan dipakai untuk estimasi kalori.
-              </span>
+              </p>
             </div>
+            <form
+              ref={profileFormRef}
+              onSubmit={handleSaveProfile}
+              noValidate
+              className="px-4 pb-4 space-y-4"
+            >
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
+                <div>
+                  <label htmlFor="profile-display-name" className="font-semibold text-muted">
+                    Nama Tampilan
+                  </label>
+                  <input
+                    id="profile-display-name"
+                    value={profileDraft.displayName}
+                    maxLength={40}
+                    onChange={(e) => {
+                      setProfileDraft((p) => ({ ...p, displayName: e.target.value }));
+                      if (profileErrors.displayName) setProfileErrors((p) => ({ ...p, displayName: undefined }));
+                    }}
+                    className="mt-1 w-full px-3 py-2 rounded-xl bg-subtle border border-hairline"
+                  />
+                  {profileErrors.displayName && (
+                    <p className="mt-1 text-[11px] text-rose-500">{profileErrors.displayName}</p>
+                  )}
+                </div>
 
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
-              <div>
-                <label htmlFor="profile-display-name" className="font-semibold text-muted">
-                  Nama Tampilan
-                </label>
-                <input
-                  id="profile-display-name"
-                  value={profileDraft.displayName}
-                  maxLength={40}
-                  onChange={(e) => {
-                    setProfileDraft((p) => ({ ...p, displayName: e.target.value }));
-                    if (profileErrors.displayName) setProfileErrors((p) => ({ ...p, displayName: undefined }));
-                  }}
-                  className="mt-1 w-full px-3 py-2 rounded-xl bg-subtle border border-hairline"
-                />
-                {profileErrors.displayName && (
-                  <p className="mt-1 text-[11px] text-rose-500">{profileErrors.displayName}</p>
-                )}
+                <div>
+                  <label htmlFor="profile-weekly-target" className="font-semibold text-muted">
+                    Target Mingguan (km)
+                  </label>
+                  <input
+                    id="profile-weekly-target"
+                    type="number"
+                    min={1}
+                    max={200}
+                    value={profileDraft.weeklyTargetKm}
+                    onChange={(e) => {
+                      setProfileDraft((p) => ({ ...p, weeklyTargetKm: e.target.value }));
+                      if (profileErrors.weeklyTargetKm) setProfileErrors((p) => ({ ...p, weeklyTargetKm: undefined }));
+                    }}
+                    className="mt-1 w-full px-3 py-2 rounded-xl bg-subtle border border-hairline"
+                  />
+                  {profileErrors.weeklyTargetKm && (
+                    <p className="mt-1 text-[11px] text-rose-500">{profileErrors.weeklyTargetKm}</p>
+                  )}
+                </div>
+
+                <div>
+                  <label htmlFor="profile-height" className="font-semibold text-muted">
+                    Tinggi Badan (cm)
+                  </label>
+                  <input
+                    id="profile-height"
+                    type="number"
+                    min={100}
+                    max={250}
+                    value={profileDraft.heightCm}
+                    onChange={(e) => {
+                      setProfileDraft((p) => ({ ...p, heightCm: e.target.value }));
+                      if (profileErrors.heightCm) setProfileErrors((p) => ({ ...p, heightCm: undefined }));
+                    }}
+                    className="mt-1 w-full px-3 py-2 rounded-xl bg-subtle border border-hairline"
+                  />
+                  {profileErrors.heightCm && (
+                    <p className="mt-1 text-[11px] text-rose-500">{profileErrors.heightCm}</p>
+                  )}
+                </div>
+
+                <div>
+                  <label htmlFor="profile-weight" className="font-semibold text-muted">
+                    Berat Badan (kg)
+                  </label>
+                  <input
+                    id="profile-weight"
+                    type="number"
+                    step="0.1"
+                    min={25}
+                    max={300}
+                    value={profileDraft.weightKg}
+                    onChange={(e) => {
+                      setProfileDraft((p) => ({ ...p, weightKg: e.target.value }));
+                      if (profileErrors.weightKg) setProfileErrors((p) => ({ ...p, weightKg: undefined }));
+                    }}
+                    className="mt-1 w-full px-3 py-2 rounded-xl bg-subtle border border-hairline"
+                  />
+                  {profileErrors.weightKg && (
+                    <p className="mt-1 text-[11px] text-rose-500">{profileErrors.weightKg}</p>
+                  )}
+                </div>
+
+                <div>
+                  <label htmlFor="profile-birth-year" className="font-semibold text-muted">
+                    Tahun Lahir (opsional)
+                  </label>
+                  <input
+                    id="profile-birth-year"
+                    type="number"
+                    min={1920}
+                    max={currentYear}
+                    value={profileDraft.birthYear}
+                    onChange={(e) => {
+                      setProfileDraft((p) => ({ ...p, birthYear: e.target.value }));
+                      if (profileErrors.birthYear) setProfileErrors((p) => ({ ...p, birthYear: undefined }));
+                    }}
+                    className="mt-1 w-full px-3 py-2 rounded-xl bg-subtle border border-hairline"
+                  />
+                  {profileErrors.birthYear && (
+                    <p className="mt-1 text-[11px] text-rose-500">{profileErrors.birthYear}</p>
+                  )}
+                </div>
+
+                <div>
+                  <label htmlFor="profile-gender" className="font-semibold text-muted">
+                    Gender
+                  </label>
+                  <select
+                    id="profile-gender"
+                    value={profileDraft.gender}
+                    onChange={(e) => {
+                      setProfileDraft((p) => ({ ...p, gender: e.target.value as Gender }));
+                      if (profileErrors.gender) setProfileErrors((p) => ({ ...p, gender: undefined }));
+                    }}
+                    className="mt-1 w-full px-3 py-2 rounded-xl bg-subtle border border-hairline text-xs"
+                  >
+                    {Object.entries(GENDER_LABELS).map(([k, label]) => (
+                      <option key={k} value={k}>{label}</option>
+                    ))}
+                  </select>
+                  {profileErrors.gender && (
+                    <p className="mt-1 text-[11px] text-rose-500">{profileErrors.gender}</p>
+                  )}
+                </div>
               </div>
 
-              <div>
-                <label htmlFor="profile-weekly-target" className="font-semibold text-muted">
-                  Target Mingguan (km)
-                </label>
-                <input
-                  id="profile-weekly-target"
-                  type="number"
-                  min={1}
-                  max={200}
-                  value={profileDraft.weeklyTargetKm}
-                  onChange={(e) => {
-                    setProfileDraft((p) => ({ ...p, weeklyTargetKm: e.target.value }));
-                    if (profileErrors.weeklyTargetKm) setProfileErrors((p) => ({ ...p, weeklyTargetKm: undefined }));
-                  }}
-                  className="mt-1 w-full px-3 py-2 rounded-xl bg-subtle border border-hairline"
-                />
-                {profileErrors.weeklyTargetKm && (
-                  <p className="mt-1 text-[11px] text-rose-500">{profileErrors.weeklyTargetKm}</p>
-                )}
-              </div>
-
-              <div>
-                <label htmlFor="profile-height" className="font-semibold text-muted">
-                  Tinggi Badan (cm)
-                </label>
-                <input
-                  id="profile-height"
-                  type="number"
-                  min={100}
-                  max={250}
-                  value={profileDraft.heightCm}
-                  onChange={(e) => {
-                    setProfileDraft((p) => ({ ...p, heightCm: e.target.value }));
-                    if (profileErrors.heightCm) setProfileErrors((p) => ({ ...p, heightCm: undefined }));
-                  }}
-                  className="mt-1 w-full px-3 py-2 rounded-xl bg-subtle border border-hairline"
-                />
-                {profileErrors.heightCm && (
-                  <p className="mt-1 text-[11px] text-rose-500">{profileErrors.heightCm}</p>
-                )}
-              </div>
-
-              <div>
-                <label htmlFor="profile-weight" className="font-semibold text-muted">
-                  Berat Badan (kg)
-                </label>
-                <input
-                  id="profile-weight"
-                  type="number"
-                  step="0.1"
-                  min={25}
-                  max={300}
-                  value={profileDraft.weightKg}
-                  onChange={(e) => {
-                    setProfileDraft((p) => ({ ...p, weightKg: e.target.value }));
-                    if (profileErrors.weightKg) setProfileErrors((p) => ({ ...p, weightKg: undefined }));
-                  }}
-                  className="mt-1 w-full px-3 py-2 rounded-xl bg-subtle border border-hairline"
-                />
-                {profileErrors.weightKg && (
-                  <p className="mt-1 text-[11px] text-rose-500">{profileErrors.weightKg}</p>
-                )}
-              </div>
-
-              <div>
-                <label htmlFor="profile-birth-year" className="font-semibold text-muted">
-                  Tahun Lahir (opsional)
-                </label>
-                <input
-                  id="profile-birth-year"
-                  type="number"
-                  min={1920}
-                  max={currentYear}
-                  placeholder="Contoh: 1998"
-                  value={profileDraft.birthYear}
-                  onChange={(e) => {
-                    setProfileDraft((p) => ({ ...p, birthYear: e.target.value }));
-                    if (profileErrors.birthYear) setProfileErrors((p) => ({ ...p, birthYear: undefined }));
-                  }}
-                  className="mt-1 w-full px-3 py-2 rounded-xl bg-subtle border border-hairline"
-                />
-                {profileErrors.birthYear && (
-                  <p className="mt-1 text-[11px] text-rose-500">{profileErrors.birthYear}</p>
-                )}
-              </div>
-
-              <div>
-                <label htmlFor="profile-gender" className="font-semibold text-muted">
-                  Jenis Kelamin
-                </label>
-                <select
-                  id="profile-gender"
-                  value={profileDraft.gender}
-                  onChange={(e) => setProfileDraft((p) => ({ ...p, gender: e.target.value as Gender }))}
-                  className="mt-1 w-full px-3 py-2 rounded-xl bg-subtle border border-hairline"
+              <div className="flex justify-end gap-2">
+                <button
+                  type="submit"
+                  className="btn-press inline-flex items-center gap-1.5 px-3.5 py-2 rounded-full bg-accent text-white text-xs font-semibold cursor-pointer"
                 >
-                  {(Object.keys(GENDER_LABELS) as Gender[]).map((g) => (
-                    <option key={g} value={g}>
-                      {GENDER_LABELS[g]}
-                    </option>
-                  ))}
-                </select>
-              </div>
-            </div>
-
-            <div className="flex flex-wrap items-center justify-between gap-3">
-              <span className="text-[11px] text-muted">
-                Est. ±{estimateCalories(1000, 'run', Number(profileDraft.weightKg) || user?.weightKg)} kkal/km lari
-              </span>
-              <button
-                type="submit"
-                className="btn-press inline-flex items-center gap-1.5 px-4 py-2 rounded-full bg-accent text-white text-xs font-bold cursor-pointer"
-              >
-                <Save className="w-3.5 h-3.5" aria-hidden="true" />
-                Simpan Profil
-              </button>
-            </div>
-          </form>
-
-          {/* Preferensi Routing & GPS */}
-          <details className="group surface-card rounded-2xl">
-            <summary className="px-4 py-3.5 flex items-center justify-between gap-3 cursor-pointer list-none [&::-webkit-details-marker]:hidden">
-              <span className="text-sm font-extrabold flex items-center gap-1.5">
-                <Settings className="w-4 h-4 text-accent" />
-                Preferensi Routing, GPS & Panduan
-              </span>
-              <ChevronRight className="w-4 h-4 text-muted shrink-0 transition-transform group-open:rotate-90" aria-hidden="true" />
-            </summary>
-            <div className="px-4 pb-4 pt-1 space-y-4">
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
-              <div>
-                <label htmlFor="profile-alley-mode" className="font-semibold text-muted">
-                  Mode Routing Gang Default
-                </label>
-                <select
-                  id="profile-alley-mode"
-                  value={user?.alleyMode || 'prefer_alleys'}
-                  onChange={(e) => updateProfile({ alleyMode: e.target.value as AlleyMode })}
-                  className="mt-1 w-full px-3 py-2 rounded-xl bg-subtle border border-hairline"
+                  <Save className="w-3.5 h-3.5" />
+                  Simpan
+                </button>
+                <button
+                  type="button"
+                  className="btn-press inline-flex items-center gap-1.5 px-3.5 py-2 rounded-full border border-hairline text-xs font-semibold text-muted hover:text-ink cursor-pointer"
+                  onClick={() => {
+                    setProfileDraft(buildProfileDraft(user));
+                    setProfileErrors({});
+                  }}
                 >
-                  <option value="prefer_alleys">Prioritaskan Gang & Setapak</option>
-                  <option value="balanced">Seimbang</option>
-                  <option value="avoid_alleys">Hindari Gang Kecil</option>
-                </select>
+                  <RefreshCw className="w-3.5 h-3.5" />
+                  Kembali
+                </button>
               </div>
-              <div>
-                <label htmlFor="profile-gps-accuracy" className="font-semibold text-muted">
-                  Ambang Akurasi GPS ({user?.gpsMaxAccuracyM ?? 25} m)
-                </label>
-                <input
-                  id="profile-gps-accuracy"
-                  type="range"
-                  min={10}
-                  max={50}
-                  value={user?.gpsMaxAccuracyM ?? 25}
-                  onChange={(e) => updateProfile({ gpsMaxAccuracyM: Number(e.target.value) })}
-                  className="w-full accent-accent mt-2.5"
-                />
-              </div>
-              <div>
-                <label htmlFor="profile-checkpoint-radius" className="font-semibold text-muted">
-                  Radius Default Checkpoint ({user?.checkpointRadiusM ?? 20} m)
-                </label>
-                <input
-                  id="profile-checkpoint-radius"
-                  type="range"
-                  min={10}
-                  max={50}
-                  value={user?.checkpointRadiusM ?? 20}
-                  onChange={(e) => updateProfile({ checkpointRadiusM: Number(e.target.value) })}
-                  className="w-full accent-accent mt-2.5"
-                />
-              </div>
+            </form>
+          </section>
+
+          {/* Perizinan Aplikasi */}
+          <section className="surface-card rounded-2xl">
+            <div className="px-4 py-3">
+              <h2 className="text-sm font-extrabold text-ink">Perizinan Aplikasi</h2>
+              <p className="text-[11px] text-muted mt-0.5">
+                Atur izin dasar yang dibutuhkan MyMaps.
+              </p>
             </div>
-            <div className="divide-y divide-hairline pt-1 text-xs">
+            <div className="px-4 pb-4 space-y-3">
+              <div className="rounded-2xl border border-hairline bg-subtle p-3.5">
+                <div className="flex items-start gap-3.5">
+                  <Navigation className="w-5 h-5 text-ink shrink-0" aria-hidden="true" />
+                  <div className="min-w-0 flex-1">
+                    <div className="text-sm font-semibold text-ink">Lokasi</div>
+                    <p className="text-[11px] text-muted mt-0.5 leading-relaxed">
+                      Untuk merekam jalur dan mendeteksi checkpoint.
+                    </p>
+                  </div>
+                  <div className="shrink-0">
+                    <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200 dark:bg-emerald-950/50 dark:text-emerald-300 dark:border-emerald-800">
+                      Diperlukan saat rekam
+                    </span>
+                  </div>
+                </div>
+              </div>
+
               <ToggleRow
-                label="Panduan Suara"
-                hint="Arahan suara saat mendekati checkpoint & belokan."
-                checked={Boolean(user?.voiceEnabled)}
+                icon={<Volume2 className="w-5 h-5" />}
+                label="Panduan suara"
+                hint="Arahan belokan dan checkpoint."
+                checked={user?.voiceEnabled ?? true}
                 onChange={(next) => updateProfile({ voiceEnabled: next })}
               />
+
               <ToggleRow
-                label="Getaran Pos Cek"
-                hint="Getar singkat saat checkpoint terdeteksi."
-                checked={Boolean(user?.vibrationEnabled)}
+                icon={<HeartPulse className="w-5 h-5" />}
+                label="Getaran"
+                hint="Getar singkat saat sinyal GPS terkunci atau checkpoint terdeteksi."
+                checked={user?.vibrationEnabled ?? true}
                 onChange={(next) => updateProfile({ vibrationEnabled: next })}
               />
+            </div>
+          </section>
+
+          {/* Routing dan Panduan */}
+          <section className="surface-card rounded-2xl">
+            <div className="px-4 py-3">
+              <h2 className="text-sm font-extrabold text-ink">Routing dan Panduan</h2>
+              <p className="text-[11px] text-muted mt-0.5">
+                Atur cara perhitungan rute dan panduan saat rekam.
+              </p>
+            </div>
+            <div className="px-4 pb-4 space-y-4">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
+                <div>
+                  <label htmlFor="settings-alley-mode" className="font-semibold text-muted">
+                    Mode Routing Gang Default
+                  </label>
+                  <select
+                    id="settings-alley-mode"
+                    value={user?.alleyMode || 'prefer_alleys'}
+                    onChange={(e) => updateProfile({ alleyMode: e.target.value as AlleyMode })}
+                    className="mt-1 w-full px-3 py-2 rounded-xl bg-subtle border border-hairline text-xs"
+                  >
+                    <option value="prefer_alleys">Prioritaskan Gang & Setapak</option>
+                    <option value="balanced">Seimbang</option>
+                    <option value="avoid_alleys">Hindari Gang Kecil</option>
+                  </select>
+                </div>
+
+                <div>
+                  <label htmlFor="settings-gps-accuracy" className="font-semibold text-muted">
+                    Ambang Akurasi GPS
+                  </label>
+                  <div className="mt-1 flex items-center gap-2">
+                    <input
+                      id="settings-gps-accuracy"
+                      type="range"
+                      min={10}
+                      max={50}
+                      value={user?.gpsMaxAccuracyM ?? 25}
+                      onChange={(e) => updateProfile({ gpsMaxAccuracyM: Number(e.target.value) })}
+                      className="flex-1 accent-accent"
+                    />
+                    <span className="tabular-nums text-[11px] text-muted w-9 text-right">
+                      {user?.gpsMaxAccuracyM ?? 25} m
+                    </span>
+                  </div>
+                  <p className="text-[11px] text-muted mt-0.5 leading-relaxed">
+                    GPS dianggap siap saat akurasi lebih baik dari nilai ini.
+                  </p>
+                </div>
+              </div>
+
+              <div>
+                <label htmlFor="settings-checkpoint-radius" className="font-semibold text-muted">
+                  Radius Default Checkpoint
+                </label>
+                <div className="mt-1 flex items-center gap-2">
+                  <input
+                    id="settings-checkpoint-radius"
+                    type="range"
+                    min={10}
+                    max={50}
+                    value={user?.checkpointRadiusM ?? 20}
+                    onChange={(e) => updateProfile({ checkpointRadiusM: Number(e.target.value) })}
+                    className="flex-1 accent-accent"
+                  />
+                  <span className="tabular-nums text-[11px] text-muted w-9 text-right">
+                    {user?.checkpointRadiusM ?? 20} m
+                  </span>
+                </div>
+                <p className="text-[11px] text-muted mt-0.5 leading-relaxed">
+                  Checkpoint otomatis terdeteksi saat kamu memasuki radius ini.
+                </p>
+              </div>
+
               <ToggleRow
-                label="Auto-Pause Saat Diam"
+                icon={<Volume2 className="w-5 h-5" />}
+                label="Panduan suara"
+                hint="Arahan belokan dan checkpoint."
+                checked={user?.voiceEnabled ?? true}
+                onChange={(next) => updateProfile({ voiceEnabled: next })}
+              />
+
+              <ToggleRow
+                icon={<HeartPulse className="w-5 h-5" />}
+                label="Getaran pos cek"
+                hint="Getar singkat saat checkpoint terdeteksi."
+                checked={user?.vibrationEnabled ?? true}
+                onChange={(next) => updateProfile({ vibrationEnabled: next })}
+              />
+
+              <ToggleRow
+                icon={<Pause className="w-5 h-5" />}
+                label="Auto-pause saat diam"
                 hint="Timer berhenti otomatis saat kamu diam."
-                checked={Boolean(user?.autoPause)}
+                checked={user?.autoPause ?? true}
                 onChange={(next) => updateProfile({ autoPause: next })}
               />
             </div>
-            </div>
-          </details>
+          </section>
 
-          {/* Sinkronisasi & Backup */}
+          {/* Sinkronisasi Cloud dan Backup */}
           <details className="group surface-card rounded-2xl">
             <summary className="px-4 py-3.5 flex items-center justify-between gap-3 cursor-pointer list-none [&::-webkit-details-marker]:hidden">
               <div className="min-w-0">
-                <div className="text-sm font-extrabold">Sinkronisasi Cloud & Backup</div>
+                <div className="text-sm font-extrabold">Sinkronisasi Cloud dan Backup</div>
                 <div className="text-[11px] text-muted truncate">
                   {user?.isLocalDemo || !isSupabaseConfigured
                     ? 'Data tersimpan lokal di perangkat ini'
@@ -1111,54 +1156,54 @@ export function YouPage() {
               <ChevronRight className="w-4 h-4 text-muted shrink-0 transition-transform group-open:rotate-90" aria-hidden="true" />
             </summary>
             <div className="px-4 pb-4 pt-1 space-y-3">
-            <p className="text-xs text-muted leading-relaxed">
-              {user?.isLocalDemo || !isSupabaseConfigured
-                ? 'Gunakan Backup JSON secara berkala agar data lokal tetap aman.'
-                : `Antrean sinkronisasi: ${pendingSyncCount} perubahan menunggu.`}
-            </p>
-            <div className="flex flex-wrap gap-2">
-              {!user?.isLocalDemo && isSupabaseConfigured && (
+              <p className="text-xs text-muted leading-relaxed">
+                {user?.isLocalDemo || !isSupabaseConfigured
+                  ? 'Gunakan Backup JSON secara berkala agar data lokal tetap aman.'
+                  : `Antrean sinkronisasi: ${pendingSyncCount} perubahan menunggu.`}
+              </p>
+              <div className="flex flex-wrap gap-2">
+                {!user?.isLocalDemo && isSupabaseConfigured && (
+                  <button
+                    onClick={async () => {
+                      if (!user) return;
+                      const res = await syncNow(user.id);
+                      showToast(
+                        res.error
+                          ? `Sinkronisasi sebagian gagal: ${res.error}`
+                          : `Tersinkron: ${res.pushed} kirim, ${res.pulled} tarik`
+                      );
+                    }}
+                    disabled={syncing}
+                    className="btn-press inline-flex items-center gap-1.5 px-3.5 py-2 rounded-full bg-accent text-white text-xs font-bold cursor-pointer disabled:opacity-60"
+                  >
+                    <RefreshCw className={`w-3.5 h-3.5 ${syncing ? 'motion-safe:animate-spin' : ''}`} />
+                    {syncing ? 'Menyinkronkan...' : 'Sinkronkan'}
+                  </button>
+                )}
                 <button
-                  onClick={async () => {
-                    if (!user) return;
-                    const res = await syncNow(user.id);
-                    showToast(
-                      res.error
-                        ? `Sinkronisasi sebagian gagal: ${res.error}`
-                        : `Tersinkron: ${res.pushed} kirim, ${res.pulled} tarik`
-                    );
-                  }}
-                  disabled={syncing}
-                  className="btn-press inline-flex items-center gap-1.5 px-3.5 py-2 rounded-full bg-accent text-white text-xs font-bold cursor-pointer disabled:opacity-60"
+                  type="button"
+                  onClick={handleExportBackup}
+                  className="btn-press inline-flex items-center gap-1.5 px-3.5 py-2 rounded-full border border-hairline text-xs font-semibold cursor-pointer"
                 >
-                  <RefreshCw className={`w-3.5 h-3.5 ${syncing ? 'motion-safe:animate-spin' : ''}`} />
-                  {syncing ? 'Menyinkronkan...' : 'Sinkronkan'}
+                  <Download className="w-3.5 h-3.5" />
+                  Backup JSON
                 </button>
-              )}
-              <button
-                type="button"
-                onClick={handleExportBackup}
-                className="btn-press inline-flex items-center gap-1.5 px-3.5 py-2 rounded-full border border-hairline text-xs font-semibold cursor-pointer"
-              >
-                <Download className="w-3.5 h-3.5" />
-                Backup JSON
-              </button>
-              <input
-                ref={backupInputRef}
-                type="file"
-                accept=".json,application/json"
-                className="hidden"
-                onChange={handleImportBackup}
-              />
-              <button
-                type="button"
-                onClick={() => backupInputRef.current?.click()}
-                className="btn-press inline-flex items-center gap-1.5 px-3.5 py-2 rounded-full border border-hairline text-xs font-semibold cursor-pointer"
-              >
-                <Upload className="w-3.5 h-3.5" />
-                Restore JSON
-              </button>
-            </div>
+                <input
+                  ref={backupInputRef}
+                  type="file"
+                  accept=".json,application/json"
+                  className="hidden"
+                  onChange={handleImportBackup}
+                />
+                <button
+                  type="button"
+                  onClick={() => backupInputRef.current?.click()}
+                  className="btn-press inline-flex items-center gap-1.5 px-3.5 py-2 rounded-full border border-hairline text-xs font-semibold cursor-pointer"
+                >
+                  <Upload className="w-3.5 h-3.5" />
+                  Restore JSON
+                </button>
+              </div>
             </div>
           </details>
 
@@ -1386,17 +1431,22 @@ function ToggleRow({
   hint,
   checked,
   onChange,
+  icon,
 }: {
   label: string;
   hint?: string;
   checked: boolean;
   onChange: (next: boolean) => void;
+  icon?: ReactNode;
 }) {
   return (
     <div className="flex items-center justify-between gap-3 py-3">
       <div className="min-w-0">
-        <div className="font-semibold text-ink">{label}</div>
-        {hint && <div className="text-[11px] text-muted mt-0.5 leading-relaxed">{hint}</div>}
+        {icon && <span className="text-ink shrink-0" aria-hidden="true">{icon}</span>}
+        <div className={`${icon ? 'pl-6' : ''}`}>
+          <div className="font-semibold text-ink">{label}</div>
+          {hint && <div className="text-[11px] text-muted mt-0.5 leading-relaxed">{hint}</div>}
+        </div>
       </div>
       <Switch checked={checked} onChange={onChange} label={label} />
     </div>

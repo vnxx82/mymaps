@@ -181,7 +181,7 @@ export function MiniRouteMap({
         className="absolute inset-0 pointer-events-none"
         style={
           mapTheme === 'dark'
-            ? { filter: 'invert(0.92) hue-rotate(180deg) brightness(0.92) contrast(0.95) saturate(0.55)' }
+            ? { filter: 'invert(0.94) hue-rotate(180deg) brightness(0.96) contrast(1.05) saturate(0.65)' }
             : undefined
         }
       >
@@ -230,8 +230,8 @@ export function MiniRouteMap({
         <polyline
           points={layout.points}
           fill="none"
-          stroke={mapTheme === 'dark' ? '#0f172a' : '#ffffff'}
-          strokeOpacity="0.85"
+          stroke={mapTheme === 'dark' ? '#f1f5f9' : '#ffffff'}
+          strokeOpacity="0.92"
           strokeWidth="6.5"
           strokeLinecap="round"
           strokeLinejoin="round"
@@ -271,7 +271,7 @@ export function MiniRouteMap({
           cx={layout.end.x}
           cy={layout.end.y}
           r="5"
-          fill={mapTheme === 'dark' ? '#0f172a' : '#0f172a'}
+          fill={mapTheme === 'dark' ? '#f8fafc' : '#0f172a'}
           stroke="#ffffff"
           strokeWidth="2"
         />

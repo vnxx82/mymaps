@@ -10,11 +10,16 @@ import {
   HardDrive,
   Plus,
   Search,
+  Navigation,
+  Volume2,
+  HeartPulse,
+  X,
 } from 'lucide-react';
 import type { ReactNode } from 'react';
 import { useEffect, useRef, useState } from 'react';
 import { useAuthStore } from '../../store/useAuthStore';
 import { useTrackingStore } from '../../store/useTrackingStore';
+import { Switch } from '../ui/Switch';
 import { isSupabaseConfigured } from '../../lib/supabase';
 import { MapFoldIcon, RecordTargetIcon } from '../ui/SportIcons';
 
@@ -68,6 +73,25 @@ export function AppShell({ children, hideHeader = false, hideBottomNav = false }
   const toggleTheme = () => updateProfile({ theme: isDark ? 'light' : 'dark' });
   const isRecordingRoute = location.pathname === '/record';
   const userInitial = (user?.displayName || 'M').trim().slice(0, 1).toUpperCase();
+
+  const FIRST_RUN_FLAG = 'mymaps_first_run_permissions_seen';
+  const [showFirstRunPermissions, setShowFirstRunPermissions] = useState(false);
+
+  useEffect(() => {
+    if (!user) return;
+    if (typeof localStorage === 'undefined') return;
+    if (localStorage.getItem(FIRST_RUN_FLAG)) return;
+    setShowFirstRunPermissions(true);
+  }, [user]);
+
+  const markFirstRunPermissionsSeen = () => {
+    try {
+      if (typeof localStorage !== 'undefined') localStorage.setItem(FIRST_RUN_FLAG, '1');
+    } catch {
+      // ignore
+    }
+    setShowFirstRunPermissions(false);
+  };
 
   return (
     <div className="min-h-screen flex flex-col bg-canvas text-ink">
@@ -210,6 +234,117 @@ export function AppShell({ children, hideHeader = false, hideBottomNav = false }
         </header>
       )}
 
+      {showFirstRunPermissions && user && (
+        <div
+          className="fixed inset-0 z-50 bg-black/50 backdrop-blur-sm flex items-center justify-center p-4"
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="first-run-title"
+        >
+          <div
+            className="w-full max-w-md rounded-3xl bg-card border border-hairline shadow-2xl p-5 space-y-5 overflow-y-auto"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="flex items-center justify-between">
+              <h2 id="first-run-title" className="text-lg font-extrabold">
+                Izin pertama kali
+              </h2>
+              <button
+                type="button"
+                onClick={markFirstRunPermissionsSeen}
+                aria-label="Tutup"
+                className="p-2 rounded-lg text-muted hover:text-ink hover:bg-subtle cursor-pointer"
+              >
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+
+            <p className="text-sm leading-relaxed text-muted">
+              MyMaps butuh beberapa izin agar rekam dan panduan suara bisa bekerja dengan baik.
+              Kamu bisa mengatur ini sekarang atau nanti di Pengaturan.
+            </p>
+
+            <div className="space-y-3">
+              <PermissionRow
+                icon={<Navigation className="w-5 h-5" />}
+                title="Lokasi"
+                hint="Untuk merekam jalur dan mendeteksi checkpoint."
+                permissionKey="geolocation"
+                requestLocation={() => {
+                  if (typeof navigator === 'undefined' || !navigator.geolocation) {
+                    updateProfile({ gpsMaxAccuracyM: 25 });
+                    return;
+                  }
+                  navigator.geolocation.getCurrentPosition(
+                    () => updateProfile({ gpsMaxAccuracyM: 25 }),
+                    () => {},
+                    { enableHighAccuracy: true, timeout: 10000 }
+                  );
+                }}
+              />
+
+              <div className="rounded-2xl border border-hairline bg-subtle p-3.5">
+                <div className="flex items-start gap-3.5">
+                  <span className="text-ink shrink-0" aria-hidden="true">
+                    <Volume2 className="w-5 h-5" />
+                  </span>
+                  <div className="min-w-0 flex-1">
+                    <div className="text-sm font-semibold text-ink">Panduan suara</div>
+                    <div className="text-xs text-muted leading-relaxed mt-0.5">
+                      Arahan belokan dan checkpoint.
+                    </div>
+                  </div>
+                  <Switch
+                    checked={user?.voiceEnabled ?? true}
+                    onChange={(next) => updateProfile({ voiceEnabled: next })}
+                    label="Panduan suara"
+                  />
+                </div>
+              </div>
+
+              <div className="rounded-2xl border border-hairline bg-subtle p-3.5">
+                <div className="flex items-start gap-3.5">
+                  <span className="text-ink shrink-0" aria-hidden="true">
+                    <HeartPulse className="w-5 h-5" />
+                  </span>
+                  <div className="min-w-0 flex-1">
+                    <div className="text-sm font-semibold text-ink">Getaran</div>
+                    <div className="text-xs text-muted leading-relaxed mt-0.5">
+                      Getar singkat saat sinyal GPS terkunci atau checkpoint terdeteksi.
+                    </div>
+                  </div>
+                  <Switch
+                    checked={user?.vibrationEnabled ?? true}
+                    onChange={(next) => updateProfile({ vibrationEnabled: next })}
+                    label="Getaran"
+                  />
+                </div>
+              </div>
+            </div>
+
+            <div className="flex justify-end gap-2">
+              <button
+                type="button"
+                onClick={() => {
+                  updateProfile({ voiceEnabled: true, vibrationEnabled: true, gpsMaxAccuracyM: 25 });
+                  markFirstRunPermissionsSeen();
+                }}
+                className="btn-press inline-flex items-center gap-1.5 px-4 py-2 rounded-full bg-accent text-white text-xs font-semibold cursor-pointer"
+              >
+                Izinkan Semua
+              </button>
+              <button
+                type="button"
+                onClick={markFirstRunPermissionsSeen}
+                className="btn-press inline-flex items-center gap-1.5 px-4 py-2 rounded-full border border-hairline text-xs font-semibold text-muted hover:text-ink cursor-pointer"
+              >
+                Lanjut Tanpa Mengubah
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
       <main className={`flex-1 ${hideBottomNav ? '' : 'pb-22'}`}>
         {hideBottomNav ? (
           children
@@ -263,6 +398,80 @@ export function AppShell({ children, hideHeader = false, hideBottomNav = false }
           </div>
         </nav>
       )}
+    </div>
+  );
+}
+
+function PermissionRow({
+  icon,
+  title,
+  hint,
+  permissionKey,
+  requestLocation,
+}: {
+  icon: ReactNode;
+  title: string;
+  hint: string;
+  permissionKey?: string;
+  requestLocation?: () => void;
+}) {
+  const [status, setStatus] = useState<'idle' | 'requesting' | 'granted' | 'denied' | 'unavailable'>('idle');
+
+  useEffect(() => {
+    if (!permissionKey || permissionKey !== 'geolocation') return;
+    if (typeof navigator === 'undefined' || !navigator.permissions) {
+      setStatus('unavailable');
+      return;
+    }
+    navigator.permissions
+      .query({ name: 'geolocation' })
+      .then((perm) => {
+        setStatus(perm.state === 'granted' ? 'granted' : perm.state === 'denied' ? 'denied' : 'idle');
+        perm.onchange = () => {
+          setStatus(perm.state === 'granted' ? 'granted' : perm.state === 'denied' ? 'denied' : 'idle');
+        };
+      })
+      .catch(() => {
+        setStatus('unavailable');
+      });
+  }, [permissionKey]);
+
+  const handleRequest = () => {
+    if (requestLocation) {
+      requestLocation();
+      setStatus('requesting');
+    }
+  };
+
+  return (
+    <div className="rounded-2xl border border-hairline bg-subtle p-3.5">
+      <div className="flex items-start gap-3.5">
+        <span className="text-ink shrink-0" aria-hidden="true">{icon}</span>
+        <div className="min-w-0 flex-1">
+          <div className="text-sm font-semibold text-ink">{title}</div>
+          <div className="text-xs text-muted leading-relaxed mt-0.5">{hint}</div>
+        </div>
+        {status === 'granted' ? (
+          <span className="shrink-0 text-[10px] font-bold text-emerald-600 dark:text-emerald-400">
+            Diizinkan
+          </span>
+        ) : status === 'denied' ? (
+          <span className="shrink-0 text-[10px] font-bold text-rose-600 dark:text-rose-400">
+            Ditolak
+          </span>
+        ) : status === 'unavailable' ? (
+          <span className="shrink-0 text-[10px] font-bold text-muted">Tidak tersedia</span>
+        ) : (
+          <button
+            type="button"
+            onClick={handleRequest}
+            disabled={status === 'requesting'}
+            className="btn-press shrink-0 px-3 py-1.5 rounded-full bg-accent text-white text-xs font-semibold cursor-pointer disabled:opacity-50"
+          >
+            {status === 'requesting' ? 'Meminta...' : 'Izinkan'}
+          </button>
+        )}
+      </div>
     </div>
   );
 }

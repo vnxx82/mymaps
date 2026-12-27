@@ -392,6 +392,7 @@ export function SessionDetailModal({
                         <MapCanvas
                           center={[session.track[0][0], session.track[0][1]]}
                           styleKey={isDark ? 'dark' : 'liberty'}
+                          mapStyleKey={isDark ? 'dark' : 'liberty'}
                           trackCoordinates={replayCoords}
                           fitCoordinates={fullTrackCoords}
                           checkpoints={checkpoints}

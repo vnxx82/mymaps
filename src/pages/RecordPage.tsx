@@ -102,6 +102,8 @@ export function RecordPage() {
   const [sheetExpanded, setSheetExpanded] = useState(false);
   const [routeOpen, setRouteOpen] = useState(false);
   const routeSelectRef = useRef<HTMLSelectElement | null>(null);
+  const sheetDragRef = useRef<{ start: number; moved: boolean } | null>(null);
+  const sheetTouchZoneRef = useRef<HTMLDivElement | null>(null);
 
   // Pencarian sinyal GPS saat idle: wajib "connected" sebelum bisa mulai aktivitas GPS
   const maxAccuracyM = user?.gpsMaxAccuracyM ?? 25;
@@ -627,6 +629,7 @@ export function RecordPage() {
           }
           zoom={17}
           styleKey={mapStyle}
+          mapStyleKey={mapStyle}
           routeCoordinates={activeRoute?.coordinates || []}
           trackCoordinates={trackCoords}
           checkpoints={activeRoute?.checkpoints || []}
@@ -826,7 +829,7 @@ export function RecordPage() {
                   <IdleStat label="Waktu" value={formatDuration(0)} />
                   <IdleStat
                     label="Rata2 split (/km)"
-                    value={formatPace(defaultPaceForActivity(selectedActivity))}
+                    value={formatPace(0)}
                   />
                   <IdleStat label="Jarak (km)" value={formatDistanceKm(0)} />
                 </div>
@@ -861,12 +864,59 @@ export function RecordPage() {
             >
               <button
                 type="button"
-                onClick={() => setSheetExpanded((v) => !v)}
+                onTouchStart={(e) => {
+                  const t = e.currentTarget;
+                  sheetDragRef.current = { start: e.touches[0].clientY, moved: false };
+                }}
+                onTouchMove={(e) => {
+                  const d = sheetDragRef.current;
+                  if (!d) return;
+                  const dy = e.touches[0].clientY - d.start;
+                  if (Math.abs(dy) > 8) d.moved = true;
+                  if (sheetExpanded && dy > 0) {
+                    e.preventDefault();
+                  }
+                }}
+                onTouchEnd={(e) => {
+                  const d = sheetDragRef.current;
+                  if (!d) return;
+                  sheetDragRef.current = null;
+                  if (d.moved) return;
+                  setSheetExpanded((v) => !v);
+                }}
+                onMouseDown={(e) => {
+                  sheetDragRef.current = { start: e.clientY, moved: false };
+                  const node = e.currentTarget;
+                  const onMove = (ev: MouseEvent) => {
+                    const d = sheetDragRef.current;
+                    if (!d) return;
+                    const dy = ev.clientY - d.start;
+                    if (Math.abs(dy) > 8) d.moved = true;
+                    if (sheetExpanded && dy > 0) {
+                      ev.preventDefault();
+                    }
+                  };
+                  const onUp = (ev: MouseEvent) => {
+                    const d = sheetDragRef.current;
+                    if (!d) return;
+                    sheetDragRef.current = null;
+                    document.removeEventListener('mousemove', onMove);
+                    document.removeEventListener('mouseup', onUp);
+                    if (d.moved) return;
+                    setSheetExpanded((v) => !v);
+                  };
+                  document.addEventListener('mousemove', onMove);
+                  document.addEventListener('mouseup', onUp);
+                }}
                 aria-expanded={sheetExpanded}
                 aria-controls="record-options"
-                className="w-full pt-2.5 pb-1 flex flex-col items-center gap-0.5 cursor-pointer"
+                className="w-full pt-2.5 pb-1 flex flex-col items-center gap-0.5 cursor-grab active:cursor-grabbing"
               >
-                <span className="block h-1 w-10 rounded-full bg-white/30" aria-hidden="true" />
+                <div
+                ref={sheetTouchZoneRef}
+                className="mx-auto h-1 w-10 rounded-full bg-white/30 touch-none"
+                aria-hidden="true"
+              />
                 {sheetExpanded ? (
                   <ChevronDown className="w-4 h-4 text-white/45" aria-hidden="true" />
                 ) : (
