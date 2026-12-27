@@ -81,6 +81,23 @@ function mergeRemoteProfile(
   };
 }
 
+function humanizeAuthError(message: string): string {
+  const text = message.toLowerCase();
+  if (text.includes('invalid login credentials')) return 'Email atau password salah.';
+  if (text.includes('email not confirmed'))
+    return 'Email belum dikonfirmasi. Buka tautan di kotak masukmu dulu.';
+  if (text.includes('user already registered'))
+    return 'Email ini sudah terdaftar. Coba masuk saja.';
+  if (text.includes('password should be at least')) return 'Password minimal 6 karakter.';
+  if (text.includes('unable to validate email') || text.includes('invalid email'))
+    return 'Format email tidak valid.';
+  if (text.includes('rate limit') || text.includes('too many requests'))
+    return 'Terlalu banyak percobaan. Tunggu sebentar lalu coba lagi.';
+  if (text.includes('signups not allowed'))
+    return 'Pendaftaran email sedang dimatikan di server. Pakai Google.';
+  return message || 'Gagal masuk. Coba lagi.';
+}
+
 function applyThemeClass(theme: 'light' | 'dark') {
   if (typeof document === 'undefined') return;
   document.documentElement.classList.toggle('dark', theme === 'dark');
@@ -93,6 +110,8 @@ interface AuthState {
   error: string | null;
   initAuth: () => Promise<void>;
   signInLocalDemo: (displayName?: string) => Promise<void>;
+  signInEmail: (email: string, password: string) => Promise<void>;
+  signUpEmail: (email: string, password: string) => Promise<{ needsConfirmation: boolean }>;
   signInGoogle: () => Promise<void>;
   signOut: () => Promise<void>;
   updateProfile: (patch: Partial<UserProfile>) => Promise<void>;
@@ -180,6 +199,61 @@ export const useAuthStore = create<AuthState>((set, get) => ({
         loading: false,
         error: e instanceof Error ? e.message : 'Gagal masuk ke Mode Lokal.',
       });
+    }
+  },
+
+  signInEmail: async (email, password) => {
+    if (!isSupabaseConfigured || !supabase) {
+      set({
+        error: 'Server belum terhubung. Gunakan Mode Lokal untuk langsung memakai aplikasi.',
+      });
+      return;
+    }
+    set({ loading: true, error: null });
+    try {
+      const { error } = await supabase.auth.signInWithPassword({
+        email: email.trim(),
+        password,
+      });
+      if (error) throw new Error(error.message);
+      await get().initAuth();
+      set({ loading: false });
+    } catch (e) {
+      set({
+        loading: false,
+        error: humanizeAuthError(e instanceof Error ? e.message : ''),
+      });
+    }
+  },
+
+  signUpEmail: async (email, password) => {
+    if (!isSupabaseConfigured || !supabase) {
+      set({
+        error: 'Server belum terhubung. Gunakan Mode Lokal untuk langsung memakai aplikasi.',
+      });
+      return { needsConfirmation: false };
+    }
+    set({ loading: true, error: null });
+    try {
+      const { data, error } = await supabase.auth.signUp({
+        email: email.trim(),
+        password,
+        options: { emailRedirectTo: window.location.origin },
+      });
+      if (error) throw new Error(error.message);
+      if (!data.session) {
+        set({ loading: false });
+        return { needsConfirmation: true };
+      }
+      await get().initAuth();
+      set({ loading: false });
+      return { needsConfirmation: false };
+    } catch (e) {
+      set({
+        loading: false,
+        error: humanizeAuthError(e instanceof Error ? e.message : ''),
+      });
+      return { needsConfirmation: false };
     }
   },
 

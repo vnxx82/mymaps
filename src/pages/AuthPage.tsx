@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { AnimatePresence, motion } from 'motion/react';
-import { ChevronUp, HardDrive, Loader2 } from 'lucide-react';
+import { Check, ChevronUp, HardDrive, Loader2 } from 'lucide-react';
 import { useAuthStore } from '../store/useAuthStore';
 import { isSupabaseConfigured } from '../lib/supabase';
 
@@ -67,15 +67,50 @@ function ErrorAlert({ message }: { message: string }) {
   );
 }
 
+type AuthMode = 'login' | 'signup';
+
 export function AuthPage() {
-  const { signInGoogle, signInLocalDemo, loading, error, clearError } = useAuthStore();
+  const { signInGoogle, signInEmail, signUpEmail, signInLocalDemo, loading, error, clearError } =
+    useAuthStore();
   const [googleLoading, setGoogleLoading] = useState(false);
+  const [mode, setMode] = useState<AuthMode>('login');
+  const [email, setEmail] = useState('');
+  const [password, setPassword] = useState('');
+  const [notice, setNotice] = useState<string | null>(null);
+  const passwordLongEnough = password.length >= 6;
+  const digitCount = (password.match(/\d/g) ?? []).length;
+  const passwordHasDigits = digitCount >= 3;
+  const passwordValid = passwordLongEnough && passwordHasDigits;
+  const passwordScore = Number(passwordLongEnough) + Number(passwordHasDigits);
   const [localName, setLocalName] = useState('');
   const [showLocal, setShowLocal] = useState(false);
+
+  const switchMode = (next: AuthMode) => {
+    clearError();
+    setNotice(null);
+    setMode(next);
+  };
+
+  const handleEmailSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (loading || googleLoading) return;
+    clearError();
+    setNotice(null);
+    if (mode === 'login') {
+      await signInEmail(email, password);
+      return;
+    }
+    const { needsConfirmation } = await signUpEmail(email, password);
+    if (needsConfirmation) {
+      setNotice('Akun dibuat. Buka tautan konfirmasi di kotak masuk emailmu, lalu masuk di sini.');
+      setPassword('');
+    }
+  };
 
   const handleGoogle = async () => {
     if (loading || googleLoading) return;
     clearError();
+    setNotice(null);
     setGoogleLoading(true);
     await signInGoogle();
     if (useAuthStore.getState().error) setGoogleLoading(false);
@@ -121,7 +156,7 @@ export function AuthPage() {
           </p>
           <p className="max-w-md text-[15px] leading-relaxed text-slate-300">
             Ukur jalur, simpan checkpoint, dan jalankan program latihan mingguan. Masuk dengan
-            Google agar data tersimpan aman.
+            email atau Google agar data tersimpan aman.
           </p>
         </motion.div>
 
@@ -171,35 +206,185 @@ export function AuthPage() {
             </p>
           </motion.header>
 
-          {/* Judul: hanya desktop */}
+          {/* Judul: tampil di semua ukuran layar */}
           <motion.div
             {...REVEAL}
             transition={{ duration: 0.4, ease: EASE }}
-            className="mb-8 hidden space-y-1.5 lg:block"
+            className="mb-6 space-y-1.5 lg:mb-8"
           >
-            <h1 className="text-2xl font-extrabold tracking-tight text-ink">Masuk ke MyMaps</h1>
+            <h1 className="text-2xl font-extrabold tracking-tight text-ink">
+              {mode === 'login' ? 'Masuk ke MyMaps' : 'Buat akun MyMaps'}
+            </h1>
             <p className="text-sm leading-relaxed text-muted">
-              Gunakan akun Google untuk masuk dan menyimpan datamu.
+              {mode === 'login'
+                ? 'Masuk dengan email dan password, atau pakai akun Google.'
+                : 'Buat akun baru dengan email dan password, atau pakai Google.'}
             </p>
           </motion.div>
 
           <motion.section
-            aria-label="Masuk dengan Google"
+            aria-label="Masuk ke akun"
             {...REVEAL}
             transition={{ duration: 0.45, ease: EASE, delay: 0.08 }}
             className="space-y-4"
           >
+            {/* Pilihan mode: Masuk atau Daftar */}
+            <div
+              role="tablist"
+              aria-label="Pilih masuk atau daftar"
+              className="grid grid-cols-2 gap-1 rounded-full border border-hairline bg-subtle p-1"
+            >
+              {(['login', 'signup'] as const).map((value) => {
+                const active = mode === value;
+                return (
+                  <button
+                    key={value}
+                    type="button"
+                    role="tab"
+                    aria-selected={active}
+                    onClick={() => switchMode(value)}
+                    className={`relative cursor-pointer rounded-full px-3 py-2 text-xs font-bold transition-colors ${
+                      active ? 'text-ink' : 'text-muted hover:text-ink'
+                    }`}
+                  >
+                    {active && (
+                      <motion.span
+                        layoutId="auth-mode-pill"
+                        transition={{ duration: 0.22, ease: EASE }}
+                        className="absolute inset-0 rounded-full bg-card shadow-sm ring-1 ring-hairline"
+                        aria-hidden="true"
+                      />
+                    )}
+                    <span className="relative">{value === 'login' ? 'Masuk' : 'Daftar'}</span>
+                  </button>
+                );
+              })}
+            </div>
+
             {!isSupabaseConfigured && (
               <p className="rounded-xl border border-amber-200 bg-amber-50 p-3 text-xs leading-relaxed text-amber-800 dark:border-amber-900 dark:bg-amber-950/40 dark:text-amber-300">
-                Login Google belum aktif di build ini karena server belum terhubung.
+                Login akun belum aktif di build ini karena server belum terhubung.
               </p>
             )}
+
+            <motion.form
+              key={mode}
+              onSubmit={handleEmailSubmit}
+              initial={{ opacity: 0, y: 6 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ duration: 0.22, ease: EASE }}
+              className="space-y-3"
+            >
+              <div className="space-y-1.5">
+                <label htmlFor="auth-email" className="block text-xs font-semibold text-ink">
+                  Email
+                </label>
+                <input
+                  id="auth-email"
+                  type="email"
+                  required
+                  autoComplete="email"
+                  value={email}
+                  onChange={(e) => setEmail(e.target.value)}
+                  placeholder="nama@email.com"
+                  className={INPUT_CLASS}
+                />
+              </div>
+
+              <div className="space-y-1.5">
+                <label htmlFor="auth-password" className="block text-xs font-semibold text-ink">
+                  Password
+                </label>
+                <input
+                  id="auth-password"
+                  type="password"
+                  required
+                  minLength={6}
+                  autoComplete={mode === 'login' ? 'current-password' : 'new-password'}
+                  value={password}
+                  onChange={(e) => setPassword(e.target.value)}
+                  placeholder={mode === 'login' ? 'Password kamu' : 'Buat password'}
+                  className={INPUT_CLASS}
+                />
+
+                {mode === 'signup' && (
+                  <div className="space-y-2 pt-1">
+                    <div
+                      role="progressbar"
+                      aria-label="Kekuatan password"
+                      aria-valuemin={0}
+                      aria-valuemax={2}
+                      aria-valuenow={passwordScore}
+                      className="h-1.5 w-full overflow-hidden rounded-full bg-hairline"
+                    >
+                      <div
+                        className={`h-full rounded-full transition-all duration-300 motion-reduce:transition-none ${
+                          passwordValid
+                            ? 'bg-emerald-500'
+                            : passwordScore === 1
+                              ? 'bg-amber-500'
+                              : 'bg-rose-400'
+                        }`}
+                        style={{ width: `${(passwordScore / 2) * 100}%` }}
+                      />
+                    </div>
+                    <ul className="flex flex-wrap gap-x-4 gap-y-1 text-[11px]">
+                      <li
+                        className={`flex items-center gap-1 ${
+                          passwordLongEnough ? 'text-emerald-600 dark:text-emerald-400' : 'text-muted'
+                        }`}
+                      >
+                        <Check
+                          className={`h-3 w-3 shrink-0 ${passwordLongEnough ? '' : 'opacity-40'}`}
+                          aria-hidden="true"
+                        />
+                        Minimal 6 karakter
+                      </li>
+                      <li
+                        className={`flex items-center gap-1 ${
+                          passwordHasDigits ? 'text-emerald-600 dark:text-emerald-400' : 'text-muted'
+                        }`}
+                      >
+                        <Check
+                          className={`h-3 w-3 shrink-0 ${passwordHasDigits ? '' : 'opacity-40'}`}
+                          aria-hidden="true"
+                        />
+                        Minimal 3 angka ({Math.min(digitCount, 3)}/3)
+                      </li>
+                    </ul>
+                  </div>
+                )}
+              </div>
+
+              <button
+                type="submit"
+                disabled={
+                  !isSupabaseConfigured ||
+                  loading ||
+                  googleLoading ||
+                  (mode === 'signup' && !passwordValid)
+                }
+                className="btn-press flex w-full cursor-pointer items-center justify-center gap-2 rounded-full bg-accent px-4 py-3 text-sm font-bold text-white hover:opacity-95 disabled:cursor-not-allowed disabled:opacity-60"
+              >
+                {loading && !googleLoading && (
+                  <Loader2 className="h-4 w-4 motion-safe:animate-spin" aria-hidden="true" />
+                )}
+                {mode === 'login' ? 'Masuk' : 'Buat akun'}
+              </button>
+
+            </motion.form>
+
+            <div className="flex items-center gap-3">
+              <span className="h-px flex-1 bg-hairline" aria-hidden="true" />
+              <span className="text-[11px] font-medium uppercase tracking-wide text-muted">atau</span>
+              <span className="h-px flex-1 bg-hairline" aria-hidden="true" />
+            </div>
 
             <button
               type="button"
               onClick={handleGoogle}
               disabled={!isSupabaseConfigured || loading || googleLoading}
-              className="btn-press flex w-full cursor-pointer items-center justify-center gap-2.5 rounded-full bg-accent px-4 py-3 text-sm font-bold text-white hover:opacity-95 disabled:cursor-not-allowed disabled:opacity-60"
+              className="btn-press flex w-full cursor-pointer items-center justify-center gap-2.5 rounded-full border border-hairline bg-card px-4 py-3 text-sm font-bold text-ink hover:bg-subtle disabled:cursor-not-allowed disabled:opacity-60"
             >
               {googleLoading ? (
                 <Loader2 className="h-4 w-4 motion-safe:animate-spin" aria-hidden="true" />
@@ -215,9 +400,20 @@ export function AuthPage() {
               {error && <ErrorAlert message={error} />}
             </AnimatePresence>
 
-            <p className="text-center text-xs leading-relaxed text-muted">
-              Data rute dan program tersimpan di akun cloudmu.
-            </p>
+            <AnimatePresence initial={false}>
+              {notice && (
+                <motion.p
+                  role="status"
+                  initial={{ opacity: 0, y: -4 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  exit={{ opacity: 0 }}
+                  transition={{ duration: 0.18, ease: 'easeOut' }}
+                  className="rounded-xl border border-emerald-200 bg-emerald-50 p-3 text-xs leading-relaxed text-emerald-800 dark:border-emerald-900 dark:bg-emerald-950/40 dark:text-emerald-300"
+                >
+                  {notice}
+                </motion.p>
+              )}
+            </AnimatePresence>
 
             {/* Mode Lokal: disembunyikan di balik tombol kecil */}
             <div className="pt-8 text-center">

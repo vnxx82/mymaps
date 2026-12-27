@@ -12,7 +12,7 @@ npm run dev
 
 Buka URL yang tampil di terminal (biasanya `http://localhost:5173`).
 
-> Login memakai **Google** lewat Supabase (URL dan publishable key bawaan sudah ada di kode, bisa ditimpa lewat `.env`). **Mode Lokal / Offline (`IndexedDB`)** bisa dibuka lewat tombol kecil **Mode Lokal (tanpa akun)** di bagian bawah halaman masuk.
+> Login memakai **email + password** atau **Google** lewat Supabase (URL dan publishable key bawaan sudah ada di kode, bisa ditimpa lewat `.env`). Di server Supabase, provider **Email** dan **Google** harus aktif. **Mode Lokal / Offline (`IndexedDB`)** bisa dibuka lewat tombol kecil **Mode Lokal (tanpa akun)** di bagian bawah halaman masuk.
 
 ## Pengujian & Build Produksi
 
