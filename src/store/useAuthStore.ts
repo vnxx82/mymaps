@@ -93,9 +93,7 @@ interface AuthState {
   error: string | null;
   initAuth: () => Promise<void>;
   signInLocalDemo: (displayName?: string) => Promise<void>;
-  signInEmail: (email: string, password: string) => Promise<void>;
   signInGoogle: () => Promise<void>;
-  signUpEmail: (email: string, password: string, displayName: string) => Promise<void>;
   signOut: () => Promise<void>;
   updateProfile: (patch: Partial<UserProfile>) => Promise<void>;
   clearError: () => void;
@@ -185,49 +183,6 @@ export const useAuthStore = create<AuthState>((set, get) => ({
     }
   },
 
-  signInEmail: async (email, password) => {
-    if (!isSupabaseConfigured || !supabase) {
-      set({
-        error: 'Supabase belum dikonfigurasi (.env kosong). Gunakan Mode Lokal untuk langsung memakai aplikasi.',
-      });
-      return;
-    }
-    set({ loading: true, error: null });
-    try {
-      const { data, error } = await supabase.auth.signInWithPassword({ email, password });
-      if (error || !data.user) {
-        throw new Error(error?.message || 'Email atau password salah.');
-      }
-      const { data: remoteProfile } = await supabase
-        .from('profiles')
-        .select('*')
-        .eq('id', data.user.id)
-        .maybeSingle();
-      const remote = (remoteProfile ?? null) as RemoteProfileRow | null;
-      let profile = await db.profiles.get(data.user.id);
-      if (!profile) {
-        profile = createDefaultProfile(
-          data.user.id,
-          data.user.email || email,
-          remote?.display_name ||
-            (data.user.user_metadata?.display_name as string) ||
-            email.split('@')[0],
-          false
-        );
-      }
-      profile = mergeRemoteProfile(profile, remote);
-      await db.profiles.put(profile);
-      localStorage.setItem(SESSION_KEY, data.user.id);
-      applyThemeClass(profile.theme);
-      set({ user: profile, loading: false });
-    } catch (e) {
-      set({
-        loading: false,
-        error: e instanceof Error ? e.message : 'Gagal login.',
-      });
-    }
-  },
-
   signInGoogle: async () => {
     if (!isSupabaseConfigured || !supabase) {
       set({
@@ -250,46 +205,6 @@ export const useAuthStore = create<AuthState>((set, get) => ({
       set({
         loading: false,
         error: e instanceof Error ? e.message : 'Gagal masuk dengan Google.',
-      });
-    }
-  },
-
-  signUpEmail: async (email, password, displayName) => {
-    if (!isSupabaseConfigured || !supabase) {
-      set({
-        error: 'Supabase belum dikonfigurasi (.env kosong). Gunakan Mode Lokal untuk langsung memakai aplikasi.',
-      });
-      return;
-    }
-    set({ loading: true, error: null });
-    try {
-      const { data, error } = await supabase.auth.signUp({
-        email,
-        password,
-        options: { data: { display_name: displayName } },
-      });
-      if (error) throw new Error(error.message);
-      if (data.user && data.session) {
-        const profile = createDefaultProfile(
-          data.user.id,
-          data.user.email || email,
-          displayName || email.split('@')[0],
-          false
-        );
-        await db.profiles.put(profile);
-        localStorage.setItem(SESSION_KEY, data.user.id);
-        applyThemeClass(profile.theme);
-        set({ user: profile, loading: false });
-      } else {
-        set({
-          loading: false,
-          error: 'Pendaftaran berhasil. Silakan cek email untuk verifikasi akun sebelum masuk.',
-        });
-      }
-    } catch (e) {
-      set({
-        loading: false,
-        error: e instanceof Error ? e.message : 'Gagal mendaftar.',
       });
     }
   },

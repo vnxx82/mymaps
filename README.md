@@ -12,7 +12,7 @@ npm run dev
 
 Buka URL yang tampil di terminal (biasanya `http://localhost:5173`).
 
-> Tanpa mengisi `.env`, MyMaps otomatis berjalan dalam **Mode Lokal / Offline (`IndexedDB`)** dengan tombol **Mulai Cepat (Mode Lokal / Offline)**.
+> Login memakai **Google** (butuh Supabase di `.env`). **Mode Lokal / Offline (`IndexedDB`)** bisa dibuka lewat tombol kecil **Mode Lokal (tanpa akun)** di bagian bawah halaman masuk.
 
 ## Pengujian & Build Produksi
 
